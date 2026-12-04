@@ -1,0 +1,44 @@
+# 本番が外から見えているかを定期的に確かめる。落ちていればこのジョブが失敗し、
+# GitHub から失敗の通知メールが届く（スケジュール実行の通知は、cron を最後に
+# 書き換えた人に届く）。
+#
+# 2026-12-04 に unattended-upgrades の再起動で Apache が止まり、約20時間
+# 気づかなかったので入れた。VPS 側では apache2 に Restart=always を足してある
+# （/etc/systemd/system/apache2.service.d/restart.conf）。
+name: uptime
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"   # GitHub の混み具合で数分遅れることがある
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: uptime
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 本番の各入口が 200 を返すか
+        run: |
+          # 一瞬の揺れで鳴らないよう、30秒おきに3回まで試す。
+          check() {
+            local url=$1 code
+            for i in 1 2 3; do
+              code=$(curl -sS -o /dev/null -m 20 -w '%{http_code}' "$url" || true)
+              [ "$code" = 200 ] && { echo "OK  $code $url"; return 0; }
+              echo "..  $code $url（$i 回目）"
+              [ $i -lt 3 ] && sleep 30
+            done
+            echo "::error::$url が $code を返した（521 なら VPS の Apache が止まっている）"
+            return 1
+          }
+          fail=0
+          check https://cokoyo.lazyta-toru.net/            || fail=1
+          check https://cokoyo.lazyta-toru.net/api/health  || fail=1
+          check https://lazyta-toru.net/                   || fail=1
+          exit $fail
