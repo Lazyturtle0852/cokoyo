@@ -49,7 +49,7 @@ describe("端末をあとから登録する", () => {
     expect(r.friends).toEqual([{ userId: bob.userId, present: true }]);
   });
 
-  it("フレンドには端末が未登録と伝える。かくれんぼ・ブロック中は、ほかの「いない」と区別できない", async () => {
+  it("フレンドには端末が未登録と伝える。かくれんぼ・ブロックをしても、相手からの見え方は変わらない", async () => {
     const h = createHarness();
     const a = await join(h, "aoi");
     const bob = await h.signUp("佐藤", MAC.bob);
@@ -59,10 +59,10 @@ describe("端末をあとから登録する", () => {
 
     const patch = (hidden: boolean) => h.call("/v1/me", { method: "PATCH", token: a.token, body: JSON.stringify({ hidden }) });
     await patch(true);
-    expect(await seen()).toEqual({ userId: a.me.userId, present: false });
+    expect(await seen()).toEqual({ userId: a.me.userId, present: false, noDevice: true });
     await patch(false);
     await a.post(`/v1/friends/${bob.userId}/block`);
-    expect(await seen()).toEqual({ userId: a.me.userId, present: false });
+    expect(await seen()).toEqual({ userId: a.me.userId, present: false, noDevice: true });
   });
 
   it("分析では、登録を終えた人と端末を登録した人を分けて数える", async () => {

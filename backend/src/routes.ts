@@ -583,8 +583,8 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
         const label = shown ? buildingLabel(shown) : null;
         const key = shown ? buildingKeyOf(shown) : null;
         // 端末が未登録なら、来ていても分からない。「いません」と区別して伝える。
-        // かくれんぼ・ブロックの相手には付けない（ほかの「いない」と同じ見え方のままにする）。
-        const noDevice = f.other.hidden === 0 && !repo.isBlocking(f.other.id, me.id) && repo.listMacs(f.other.id).length === 0;
+        // かくれんぼ・ブロックでも変えない。外すと、表示が変わったことで隠れた・ブロックされたと分かってしまう。
+        const noDevice = repo.listMacs(f.other.id).length === 0;
         return {
           userId: f.other.user_id,
           present,
@@ -594,7 +594,7 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
         };
       }),
       points: { awarded, notice: mine?.status === "unavailable" ? "在校を判定できなかったため、ポイントは入りません"
-        : repo.listMacs(me.id).length === 0 ? "端末を登録すると、キャンパスでポイントが入ります" : notice, ...pointsView(repo, me) },
+        : repo.listMacs(me.id).length === 0 ? "端末を登録すると、ポイントが入ります" : notice, ...pointsView(repo, me) },
       reactions,
     };
 

@@ -222,7 +222,8 @@ function bestState(me: string, other: string): BestState {
 function visiblePresence(viewer: string, target: string): { present: boolean; noDevice?: true; building?: string; buildingKey?: BuildingKey } {
   const c = aggregatePresence(target);
   const u = db.users[target];
-  if (macsOf(target).length === 0 && !u.hidden && !blockedEither(viewer, target) && isFriend(viewer, target)) return { present: false, noDevice: true };
+  // かくれんぼ・ブロックでも変えない（表示が変わると、隠れたことが分かってしまう）
+  if (macsOf(target).length === 0 && isFriend(viewer, target)) return { present: false, noDevice: true };
   if (c.presence !== 'present' || u.hidden || blockedEither(viewer, target) || !isFriend(viewer, target)) return { present: false };
   // 建物を出すのはベストフレンド同士のときだけ。本物のバックエンドと同じ条件。
   return isBest(viewer, target) && c.buildingKey
@@ -529,7 +530,7 @@ function check(uid: string) {
   let notice: string | null = null;
 
   if (!present) {
-    notice = c.presence === 'unknown' ? '在校を判定できなかったため、ポイントは入りません' : !macsOf(uid).length ? '端末を登録すると、キャンパスでポイントが入ります' : 'キャンパス外なので、ポイントは入りません';
+    notice = c.presence === 'unknown' ? '在校を判定できなかったため、ポイントは入りません' : !macsOf(uid).length ? '端末を登録すると、ポイントが入ります' : 'キャンパス外なので、ポイントは入りません';
   } else {
     const day = pts.days[t] ?? (pts.days[t] = { baseDone: false, items: [], matched: {} });
     // その日はじめてのときだけ：来校ベース・連続・雨
