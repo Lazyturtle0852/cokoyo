@@ -863,3 +863,28 @@ table.admin-users .rel { margin-right: 4px; }
 @keyframes hw-fall { to { transform: translate(var(--x), 105vh) rotate(var(--r)); } }
 @keyframes hw-fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .hw-confetti { display: none; } .hw-card, .hw-cracker { animation: none; } }
+
+/* クリスマス（12/24・25）。フィールドの飾りは src/field/campusField.ts、あいさつは src/phone/ChristmasPop.tsx。
+   あいさつの枠と動きは、ハロウィンの .hw-* をそのまま使う */
+.christmas .slime .self-mark { top: -36px; } /* 帽子・角の上に出す */
+.xm-star { animation: xm-twinkle 2.8s ease-in-out infinite; }
+.xm-bulb { animation: xm-twinkle 1.6s ease-in-out infinite; }
+@keyframes xm-twinkle { 50% { opacity: .35; } }
+.snow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.snow i { position: absolute; top: -4%; left: var(--x); width: var(--w); height: var(--w); background: #fff; opacity: .9;
+  animation: xm-snow var(--s) linear var(--d) infinite; }
+@keyframes xm-snow { 50% { margin-left: 8px; } 100% { top: 104%; } }
+.xm-pop { background: rgba(27,37,80,.4); }
+.xm-pop .hw-card p { color: #C8343A; }
+.xm-pop .hw-card small { color: #2B7A4B; }
+.xm-pop .hw-confetti i { width: 7px; height: 7px; border-radius: 1px; background: #fff; }
+.xm-slime { display: block; width: 56px; margin: 26px auto 0; }
+.xm-slime .eyes-closed { display: none; }
+@media (prefers-reduced-motion: reduce) { .xm-star, .xm-bulb { animation: none; } .snow { display: none; } }
+/* 画面全体：主役の色を赤に、ベストの色はそのまま。タブの上に電飾を1本 */
+.screen.xmas { --brand: #C8343A; --brand-dark: #A3262C; --brand-tint: #FDF0F0; }
+.xmas .tabs { position: relative; border-top-color: #2F8F57; }
+.xmas .tabs::before { content: ''; position: absolute; left: 0; right: 0; top: -1px; height: 7px; pointer-events: none;
+  background: radial-gradient(circle at 9px 3px, #E5484D 0 2.6px, transparent 3px), radial-gradient(circle at 27px 3px, #FFC83D 0 2.6px, transparent 3px),
+    radial-gradient(circle at 45px 3px, #2F8F57 0 2.6px, transparent 3px), radial-gradient(circle at 63px 3px, #5BB8E0 0 2.6px, transparent 3px);
+  background-size: 72px 7px; }

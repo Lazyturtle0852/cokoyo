@@ -104,7 +104,30 @@ export function halloweenDay(date = new Date()): 'day' | 'eve' | null {
   return jst.getUTCDate() === friday ? 'eve' : null;
 }
 
-export const isHalloween = (date = new Date()): boolean => halloweenDay(date) !== null;
+/**
+ * クリスマス仕様の日（日本時間）。'day' は12/25、'eve' は12/24。
+ * 25日が日曜の年は24日も土曜でキャンパスに人が少ないので、23日（金）から 'eve' にする。
+ * 確認用に ?event=christmas（当日）・?event=christmas-eve・?event=none で切り替えられる。
+ */
+export function christmasDay(date = new Date()): 'day' | 'eve' | null {
+  if (typeof window !== 'undefined') {
+    const forced = new URLSearchParams(window.location.search).get('event');
+    if (forced === 'christmas') return 'day';
+    if (forced === 'christmas-eve') return 'eve';
+    if (forced === 'none') return null;
+  }
+  const jst = new Date(date.getTime() + 9 * 60 * 60 * 1000);
+  if (jst.getUTCMonth() !== 11) return null;
+  const d = jst.getUTCDate();
+  if (d === 25) return 'day';
+  const sunday = new Date(Date.UTC(jst.getUTCFullYear(), 11, 25)).getUTCDay() === 0;
+  return d === 24 || (sunday && d === 23) ? 'eve' : null;
+}
+
+/** 今日の季節イベント。フィールド・スライム・画面の飾りはこれで切り替える */
+export type FieldEvent = 'halloween' | 'christmas';
+export const eventOf = (date = new Date()): FieldEvent | null =>
+  (halloweenDay(date) ? 'halloween' : christmasDay(date) ? 'christmas' : null);
 
 // ── ハロウィンの飾り（ドット） ────────────────────────────────
 /** かぼちゃのおばけ（9×8マス） */
@@ -143,6 +166,86 @@ const halloweenSky = `
 
 /** 芝生の上のかぼちゃ（スライムが歩くまん中はあける） */
 const halloweenLawn = `${pumpkin(122, 116, 2.2)}${pumpkin(300, 120, 2.6)}${pumpkin(338, 150, 2)}${pumpkin(236, 176, 2.2)}${pumpkin(18, 140, 1.8)}`;
+
+// ── クリスマスの飾り（ドット） ────────────────────────────────
+/** 大きなツリー（15×19マス）。s 星／g d 葉／r y c 飾り／w 雪／t 幹 */
+const XMAS_TREE = [
+  '.......s.......',
+  '......sss......',
+  '.......s.......',
+  '......wgg......',
+  '.....wggrg.....',
+  '....ggyggdd....',
+  '......ggd......',
+  '.....wgggd.....',
+  '....wgcgggd....',
+  '...wggggrggd...',
+  '..gggyggggddd..',
+  '.....gggdd.....',
+  '....wggggrd....',
+  '...wgrggggdd...',
+  '..wgggggcgggd..',
+  '.ggyggggggyddd.',
+  '......ttt......',
+  '......ttt......',
+  '.....ttttt.....',
+];
+const TREE_FILL = { s: '#FFD84D', g: '#2F8F57', d: '#23714A', r: '#E5484D', y: '#FFD15A', c: '#7FD6F2', w: '#FFFFFF', t: '#8A5A3C' };
+/** 雪だるま（9×11マス） */
+const SNOWMAN = [
+  '...kkk...',
+  '...kkk...',
+  '..rrrrr..',
+  '..wwwww..',
+  '..wkwkw..',
+  '..wwoow..',
+  '..rrrrr..',
+  '.wwwwrww.',
+  '.wwkwrww.',
+  '.wwwwwwv.',
+  '..vvvvv..',
+];
+const GIFT = [
+  '..b.b..',
+  '...b...',
+  'aaabaaa',
+  'aaabaaa',
+  'bbbbbbb',
+  'aaabaaa',
+  'aaabaaa',
+];
+const snowman = (x: number, y: number, size: number) =>
+  pix(SNOWMAN, { k: '#2E2A45', r: '#E5484D', w: '#FFFFFF', v: '#D6E4F2', o: '#F28A2E' }, x, y, size);
+const gift = (x: number, y: number, size: number, a: string, b: string) => pix(GIFT, { a, b }, x, y, size);
+
+/** 夜空・月・星（建物のうしろに敷く） */
+const christmasSky = `
+  <defs><linearGradient id="xm-sky" x1="0" x2="0" y1="0" y2="1">
+    <stop offset="0" stop-color="#1B2550"/><stop offset=".6" stop-color="#3B4F8C"/><stop offset="1" stop-color="#8FA6D6"/>
+  </linearGradient></defs>
+  <rect x="0" y="0" width="${368}" height="130" fill="url(#xm-sky)"/>
+  ${pix(['.mmm.', 'mmmmm', 'mmmmm', 'mmmmm', '.mmm.'], { m: '#FFF3C9' }, 30, 8, 3.2)}
+  <g fill="#FFFFFF" shape-rendering="crispEdges">${[[66, 14], [92, 34], [118, 12], [146, 26], [160, 8], [246, 16], [262, 34], [330, 18], [350, 42], [12, 48], [104, 52]]
+    .map(([x, y], i) => `<rect class="xm-star" style="animation-delay:${(i % 4) * 0.7}s" x="${x}" y="${y}" width="2" height="2"/>`).join('')}</g>`;
+
+/** 電球のひも。たるませて、色を順番に替える */
+const BULBS = ['#FF6B6B', '#FFD15A', '#6EE7A0', '#7FD6F2'];
+const lights = (x0: number, x1: number, y: number, sag: number, n: number) => {
+  const at = (t: number) => [x0 + (x1 - x0) * t, y + 4 * sag * t * (1 - t)];
+  return `<path d="M${x0} ${y} Q${(x0 + x1) / 2} ${y + sag * 2} ${x1} ${y}" stroke="#2E2A45" stroke-width=".9" fill="none"/>${
+    Array.from({ length: n }, (_, i) => {
+      const [x, by] = at((i + 0.5) / n);
+      return `<circle class="xm-bulb" style="animation-delay:${(i % 4) * 0.4}s" cx="${x.toFixed(1)}" cy="${(by + 1.6).toFixed(1)}" r="1.9" fill="${BULBS[i % BULBS.length]}"/>`;
+    }).join('')}`;
+};
+/** 建物にかけた電飾 */
+const christmasLights = `${lights(20, 90, 74, 5, 9)}${lights(104, 168, 70, 5, 8)}${lights(176, 230, 38, 5, 7)}${lights(256, 316, 48, 6, 8)}`;
+
+/** 芝生の上のツリー・プレゼント・雪だるま（スライムが歩くまん中はあける） */
+const christmasLawn = `
+  ${pix(XMAS_TREE, TREE_FILL, 312, 76, 3.2)}
+  ${gift(304, 133, 1.9, '#E5484D', '#FFE9A8')}${gift(347, 136, 1.7, '#3E7FD0', '#FFFFFF')}
+  ${snowman(124, 112, 2)}${gift(232, 180, 1.8, '#2F8F57', '#FFD15A')}${gift(12, 136, 1.7, '#7C5CC4', '#FFE9A8')}`;
 
 export function seasonOf(date = new Date()): Season {
   const month = date.getMonth() + 1;
@@ -203,8 +306,8 @@ function drum(cx: number, r: number, top: number) {
   <rect x="${cx - r - 1.5}" y="${top - 1}" width="${r * 2 + 3}" height="2.4" rx="1" fill="#CFCBC4"/>`;
 }
 
-export const scene = (season: Season, halloween = false) => `<svg class="scene" viewBox="0 0 ${VW} ${VH}" aria-hidden="true" focusable="false">
-  ${halloween ? halloweenSky : ''}
+export const scene = (season: Season, event: FieldEvent | null = null) => `<svg class="scene" viewBox="0 0 ${VW} ${VH}" aria-hidden="true" focusable="false">
+  ${event === 'halloween' ? halloweenSky : event === 'christmas' ? christmasSky : ''}
   <!-- 右奥：円筒のうしろの箱 -->
   <rect x="232" y="68" width="112" height="48" fill="#E9E8E4"/>
   <rect x="232" y="68" width="112" height="3" fill="#D3D0CA"/>
@@ -230,7 +333,7 @@ export const scene = (season: Season, halloween = false) => `<svg class="scene" 
   <g stroke="#86C666" stroke-width="2" stroke-linecap="round" fill="none">
     <path d="M150 128 l2 -5 l2 5"/><path d="M262 172 l2 -5 l2 5"/><path d="M318 140 l2 -5 l2 5"/><path d="M196 186 l2 -5 l2 5"/>
   </g>
-  ${halloween ? halloweenLawn : ''}
+  ${event === 'halloween' ? halloweenLawn : event === 'christmas' ? christmasLights + christmasLawn : ''}
   <!-- 鴨池 -->
   <ellipse cx="70" cy="167" rx="48" ry="14" fill="#62B2D8"/>
   <ellipse cx="70" cy="165" rx="45" ry="11.5" fill="#8BCEEB"/>
@@ -239,6 +342,7 @@ export const scene = (season: Season, halloween = false) => `<svg class="scene" 
     <ellipse cx="0" cy="0" rx="5.5" ry="3.2" fill="#8C6A4B"/>
     <circle cx="4" cy="-3.2" r="2.6" fill="#3F8E5C"/>
     <path d="M6.3 -3.6 l3 .6 l-3 .8z" fill="#F2B233"/>
+    ${event === 'christmas' ? '<path d="M1.6 -5.2 L3 -9 L6.4 -5.2z" fill="#E5484D"/><rect x="1.2" y="-5.7" width="5.6" height="1.3" rx=".6" fill="#fff"/><circle cx="2.8" cy="-9" r="1" fill="#fff"/>' : ''}
   </g>
 </svg>`;
 
@@ -378,8 +482,45 @@ const BOLT = `<g transform="translate(3.6 3.6) rotate(-27) scale(.64) translate(
 const BLOOD = `<g fill="#E25D55" shape-rendering="geometricPrecision">
   <rect x="2.6" y="3.45" width="1.05" height="1.1"/><rect x="3.1" y="4" width="1.05" height="1.75"/></g>`;
 
-export const slimeSvg = (color: string, zombie = false) => {
-  if (!zombie) return spriteSvg(SLIME, { o: '#2E2A45', b: color, s: shade(color, -0.22), h: shade(color, 0.6), p: '#FF8FA8' });
+// ── クリスマスのスライム：サンタの帽子と、緑のマフラー ──────────────────
+/** 帽子（y=-6 から。下の2行のふちが頭にかぶさる）。先のぽんぽんは左にたれる */
+const SANTA_HAT = [
+  '.....oooo.....',
+  '...oorrrroo...',
+  '.oorrrrrrrro..',
+  'owwolrrrrrro..',
+  'owwoorrrrrrro.',
+  '.ooowwwwwwwwo.',
+  '..owwwwwwwwwwo',
+  '...oooooooooo.',
+];
+const SCARF = [
+  '.gGgGgGgGgGgGg.'.slice(0, 14),
+  '..gG..........',
+  '..gG..........',
+];
+const santaSvg = overlay(SANTA_HAT, 0, -6, { o: '#2E2A45', r: '#E5484D', l: '#F47C7C', w: '#FFFFFF' })
+  + overlay(SCARF, 0, 8, { g: '#2F8F57', G: '#FFFFFF' });
+
+/** かくれんぼのおばけ：トナカイの角と赤い鼻 */
+const ANTLERS = [
+  '.a..a....a..a.',
+  '.aa.a....a.aa.',
+  '..aaa....aaa..',
+  '...aa....aa...',
+];
+const reindeerSvg = overlay(ANTLERS, 0, -4, { a: '#8A5A3C' })
+  + '<rect x="9" y="6" width="2" height="1.6" fill="#E5484D"/><rect x="9" y="6" width=".8" height=".7" fill="#FFB3B3"/>';
+
+/** 頭の外へはみ出す飾りを、ドット絵の svg に重ねる */
+const decorate = (svg: string, deco: string) =>
+  svg.replace('<svg ', '<svg style="overflow:visible" ').replace(/<\/svg>$/, `${deco}</svg>`);
+
+export const slimeSvg = (color: string, event: FieldEvent | null = null) => {
+  if (event !== 'halloween') {
+    const plain = spriteSvg(SLIME, { o: '#2E2A45', b: color, s: shade(color, -0.22), h: shade(color, 0.6), p: '#FF8FA8' });
+    return event === 'christmas' ? decorate(plain, santaSvg) : plain;
+  }
   const body = mix(color, '#8FBF6A', 0.45);
   // ネジのところは光らせない（h も体の色）
   return spriteSvg(SLIME, { o: '#2E2A45', b: body, s: shade(body, -0.25), h: body, p: '#A77BB8' })
@@ -405,9 +546,10 @@ const HAT = [
 const hatSvg = (band: string) => overlay(HAT, 0, -(HAT.length - 2),
   { k: '#3A2A24', l: '#5A4238', K: '#5A4238', c: band, B: shade(band, 0.35) });
 
-export const ghostSvg = (hatBand?: string) => {
+export const ghostSvg = (hatBand?: string, event: FieldEvent | null = hatBand ? 'halloween' : null) => {
   const svg = spriteSvg(GHOST, { o: '#5E5885', b: '#F3F0FF', s: '#D9D3F2', h: '#FFFFFF', p: '#FFB3C4' }, 'ghost-sprite');
-  if (!hatBand) return svg;
+  if (event === 'christmas') return decorate(svg, reindeerSvg);
+  if (event !== 'halloween' || !hatBand) return svg;
   return svg.replace('<svg ', '<svg style="overflow:visible" ').replace(/<\/svg>$/, `${hatSvg(hatBand)}</svg>`);
 };
 
@@ -449,10 +591,12 @@ const ease = (p: number) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
 export function createCampusField(): CampusField {
   const el = document.createElement('div');
   el.className = 'field-scene';
-  // ハロウィン（10/31）は、開いたときに決める（日をまたいで開きっぱなしでも、そのまま）
-  const halloween = isHalloween();
-  if (halloween) el.classList.add('halloween');
-  el.innerHTML = `${scene(seasonOf(), halloween)}<div class="slimes"></div><div class="rain" aria-hidden="true">${
+  // 季節イベントは、開いたときに決める（日をまたいで開きっぱなしでも、そのまま）
+  const event = eventOf();
+  if (event) el.classList.add(event);
+  el.innerHTML = `${scene(seasonOf(), event)}${
+    event === 'christmas' ? `<div class="snow" aria-hidden="true">${Array.from({ length: 22 }, (_, i) => `<i style="--x:${(i * 29 + 5) % 100}%;--d:-${(i % 7) * 1.1}s;--s:${6 + (i % 4) * 1.3}s;--w:${2 + (i % 3)}px"></i>`).join('')}</div>` : ''
+  }<div class="slimes"></div><div class="rain" aria-hidden="true">${
     // 雨は天気が雨のときだけ出す（CSSで降らせるので、動かしても軽い）
     Array.from({ length: 20 }, (_, i) => `<i style="--x:${(i * 23 + 7) % 100}%;--d:${(i % 5) * 0.18}s;--s:${0.8 + (i % 3) * 0.18}"></i>`).join('')
   }</div>`;
@@ -473,7 +617,7 @@ export function createCampusField(): CampusField {
   }
 
   function drawBody(s: Slime) {
-    s.body.innerHTML = (s.ghost ? ghostSvg(halloween ? s.color : undefined) : slimeSvg(s.color, halloween)) + (s.self ? '<span class="self-mark"></span>' : '');
+    s.body.innerHTML = (s.ghost ? ghostSvg(s.color, event) : slimeSvg(s.color, event)) + (s.self ? '<span class="self-mark"></span>' : '');
     s.node.classList.toggle('is-ghost', s.ghost);
   }
 

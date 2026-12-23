@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { useApp, type Tab } from '../app/AppContext';
 import { AddFriendSheet } from './AddFriendSheet';
 import { GreetingCard } from './GreetingCard';
+import { christmasDay } from '../field/campusField';
+import { ChristmasPop } from './ChristmasPop';
 import { HalloweenPop } from './HalloweenPop';
 import { InviteConfirm } from './InviteConfirm';
 import { CampusMap } from './CampusMap';
@@ -63,7 +65,7 @@ export function Phone() {
   return (
     <div className="device-col">
       <div className="device">
-        <div className="screen" ref={screenRef}>
+        <div className={`screen${christmasDay() ? ' xmas' : ''}`} ref={screenRef}>
           <div className="statusbar">
             <Clock />
             <span className="icons" aria-hidden="true">
@@ -116,6 +118,7 @@ export function Phone() {
           <InviteConfirm />
           <GreetingCard />
           {view === 'app' && <HalloweenPop />}
+          {view === 'app' && <ChristmasPop />}
           {toast && <div className="toast show" key={toast.id} role="status" aria-live="polite">{toast.message}</div>}
         </div>
       </div>
