@@ -9,7 +9,7 @@ import { pendingInvite } from '../app/invite';
 import { mockBackend } from './mockBackend';
 import { flushNetworkErrors, rememberNetworkError } from './networkReport';
 import type {
-  AddFriendResponse, ApiErrorBody, InviteResponse, BestResponse, BlockResponse, CheckResponse,
+  AddFriendResponse, ApiErrorBody, FriendQrResponse, InviteResponse, BestResponse, BlockResponse, CheckResponse,
   AdminLogsResponse, AdminSessionResponse, AdminStatsResponse, DebugDbResponse, FeedbackResponse, SuggestionsResponse, FriendsResponse, MacAddressView, Me, PointsResponse, GreetResponse, InsightsResponse, GreetingsResponse, PushKeyResponse, PushSubscriptionBody, ReactionResponse, SlimeColor, UserRef,
 } from './types';
 
@@ -175,7 +175,11 @@ export const api = {
   getSuggestions: (silent = false) => request<SuggestionsResponse>('GET', '/v1/friends/suggestions', undefined, silent),
   // おすすめから申請する（相手の承認でフレンドになる）
   addFriendById: (userId: string) => request<AddFriendResponse>('POST', '/v1/friends', { userId, via: 'suggestion' }),
-  addFriend: (shareKey: string, via: 'qr' | 'link') => request<AddFriendResponse>('POST', '/v1/friends', { shareKey, via }),
+  // qrToken は、相手がいま見せているQRの合言葉。無い・切れているときは申請になる
+  addFriend: (shareKey: string, via: 'qr' | 'link', qrToken?: string) =>
+    request<AddFriendResponse>('POST', '/v1/friends', { shareKey, via, ...(qrToken ? { qrToken } : {}) }),
+  /** 自分のQRに入れる合言葉（短い時間で切れる） */
+  getFriendQr: () => request<FriendQrResponse>('GET', '/v1/me/friend-qr', undefined, true),
   /** 招待リンク・QRの相手を調べる（申請はしない） */
   getInvite: (shareKey: string) => request<InviteResponse>('GET', `/v1/invites/${id(shareKey)}`),
   acceptRequest: (requestId: string) => request<{ status: 'friends'; user: UserRef }>('POST', `/v1/friend-requests/${id(requestId)}/accept`),

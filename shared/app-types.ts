@@ -149,6 +149,15 @@ export interface AddFriendResponse {
 }
 
 /**
+ * 目の前の相手に見せるQRに入れる合言葉（GET /v1/me/friend-qr）。
+ * これが付いた読み取りだけ、すぐフレンドになる。expiresInMs を過ぎると使えない。
+ */
+export interface FriendQrResponse {
+  token: string;
+  expiresInMs: number;
+}
+
+/**
  * 招待リンク・QRの相手。申請する前に「この人に申請しますか？」と名前を見せるために使う。
  * relation は、いまのあなたとの関係（すでにフレンド・申請ずみなら、確認を出さずに知らせる）。
  */

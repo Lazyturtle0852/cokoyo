@@ -427,9 +427,16 @@ function invite(uid: string, shareKey: string) {
 }
 
 // POST /v1/friends — QRコード（すぐ成立）かリンク（相手の承認が必要）でフレンド追加
+// 対面のQRの合言葉。本物は署名つき（backend/src/friendQr.ts）。ここでは期限と持ち主だけを見る
+const QR_TTL_MS = 2 * 60 * 1000;
+const friendQrToken = (uid: string) => `${(Date.now() + QR_TTL_MS).toString(36)}.${db.users[uid].shareKey}`;
+const validQrToken = (uid: string, token: unknown) => {
+  const [exp, key] = String(token ?? '').split('.');
+  return key === db.users[uid].shareKey && Number.parseInt(exp, 36) > Date.now();
+};
+
 function addFriend(uid: string, body: Body) {
   if (body.via === 'mac' || body.mac !== undefined) return E(400, 'unsupported_friend_method', 'MACでのフレンド検索は終了しました');
-  const via = body.via === 'qr' ? 'qr' : 'link';
   // 「知り合いかも」からは共有キーを渡せないので、userId で申請する（link と同じ承認待ち）
   const target = body.via === 'suggestion'
     ? (db.users[String(body.userId ?? '')] ? String(body.userId) : undefined)
@@ -438,6 +445,7 @@ function addFriend(uid: string, body: Body) {
     if (body.via === 'suggestion') return E(404, 'user_not_found', 'この相手は見つかりません');
     return E(404, 'share_key_not_found', 'このQRコード・リンクは見つかりません');
   }
+  const via = body.via === 'qr' && validQrToken(target, body.qrToken) ? 'qr' : 'link';
   if (target === uid) return E(400, 'self', '自分のQRコードです');
   if (blockedBy(uid, target)) return E(409, 'blocked_by_you', 'ブロック中の相手です。フレンド画面で解除してください');
   if (isFriend(uid, target)) return E(409, 'already_friends', `${db.users[target].name}さんとはすでにフレンドです`);
@@ -665,6 +673,7 @@ function route(method: string, path: string, _headers: Record<string, string>, b
   if (inviteMatch && method === 'GET') return invite(uid, decodeURIComponent(inviteMatch[1]));
   if (method === 'GET' && path === '/v1/points') return ok(pointsView(uid));
   if (method === 'POST' && path === '/v1/checks') return check(uid);
+  if (method === 'GET' && path === '/v1/me/friend-qr') return ok({ token: friendQrToken(uid), expiresInMs: QR_TTL_MS });
   if (method === 'GET' && path === '/v1/friends') return listFriends(uid);
   if (method === 'GET' && path === '/v1/friends/suggestions') return suggestions(uid);
   if (method === 'POST' && path === '/v1/friends') return addFriend(uid, body);
@@ -759,6 +768,8 @@ const sim = {
   },
   setHidden(uid: string, hidden: boolean) { if (db.users[uid]) { db.users[uid].hidden = hidden; save(); } },
   setWeather(condition: string) { db.weather = condition; save(); },
+  /** デモで「読み取る相手を選ぶ」ときの、相手のQRの合言葉 */
+  qrToken: (uid: string) => friendQrToken(uid),
   // 相手がこちらの招待リンクを開いた（こちらに申請が届く）
   openMyLink(from: string, currentUid: string) { addFriend(from, { shareKey: db.users[currentUid].shareKey, via: 'link' }); save(); },
   // 相手がベストフレンドを申請した

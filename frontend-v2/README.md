@@ -13,7 +13,7 @@ npm run build     # 型検査と dist/ ビルド
 npm run typecheck
 ```
 
-環境変数がなければ模擬バックエンドです。説明用画面の「新規登録画面から始める」を使うとログインと登録を試せます。実 API を使うときは `http://localhost:5173/?api=/api` にアクセスし、先に `backend/` を起動してください。Vite は `/api` を `127.0.0.1:8080` に転送します。Google OAuth の callback URL と API の `APP_ORIGIN` は `http://localhost:5173` に合わせます。
+環境変数がなければ模擬バックエンドです。説明用画面の「新規登録画面から始める」を使うとログインと登録を試せます。実 API を使うときは `http://localhost:5173/?api=/api` にアクセスし、先に `backend/` を起動してください。Vite は `/api` を `127.0.0.1:8080` に転送します。`?api=` は開発サーバーと localhost でだけ効きます（本番のページでは無視します）。Google OAuth の callback URL と API の `APP_ORIGIN` は `http://localhost:5173` に合わせます。
 
 ## 画面と通信
 

@@ -41,7 +41,8 @@ MAC は 12 桁の 16 進数または `:` / `-` 区切り。アカウント間で
 | `POST /checks` | 登録 MAC を確認し、在校・天気・フレンド・今回のポイント・リアクションを返す |
 | `GET /points` | 今日と累計のポイント |
 | `GET /friends` | フレンド、申請、ブロックの一覧 |
-| `POST /friends` | `{shareKey, via: "qr"\|"link"}`。QR は即時成立、リンクは申請。`{userId, via: "suggestion"}` は「知り合いかも」からの申請。MAC 検索は不可 |
+| `GET /me/friend-qr` | 自分の QR に入れる短時間だけ有効な合言葉。`{token, expiresInMs}`。QR を見せている間、アプリが取り直す |
+| `POST /friends` | `{shareKey, via: "qr"\|"link", qrToken?}`。QR は `qrToken` が有効なら即時成立（201）、無い・切れているときは申請（202）。リンクは申請。`{userId, via: "suggestion"}` は「知り合いかも」からの申請。MAC 検索は不可 |
 | `GET /invites/:shareKey` | 招待リンク・QR の相手を調べる（申請はしない）。`{user: UserRef, relation: "none"\|"friends"\|"requested"\|"incoming"}`。自分は 400、見つからない 404、こちらがブロック中は 409。相手にブロックされていても分からないよう普通に返す |
 | `GET /friends/suggestions` | 「知り合いかも」。`{suggestions: [{userId, displayName, avatar?, mutual: UserRef[]}]}` |
 | `POST /friend-requests/:requestId/accept` / `decline` | 申請の承認・拒否 |

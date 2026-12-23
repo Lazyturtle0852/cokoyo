@@ -7,7 +7,7 @@ async function setup() {
   const h = createHarness();
   const alice = await h.signUp("ゆうき", MAC.alice);
   const bob = await h.signUp("佐藤", MAC.bob);
-  await alice.post("/v1/friends", { shareKey: bob.shareKey, via: "qr" });
+  await alice.post("/v1/friends", bob.qr());
   h.dtc.set(MAC.alice, present("kappa"));
   await alice.post("/v1/checks");
   const bobId = h.repo.findByUserId(bob.userId)!.id;

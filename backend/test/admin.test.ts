@@ -82,7 +82,7 @@ describe("/v1/admin/stats", () => {
     const alice = await h.signUp("ゆうき", MAC.alice);
     const bob = await h.signUp("佐藤", MAC.bob);
     h.repo.findOrCreateGoogleUser("pending-sub", "pending@keio.jp"); // 登録途中
-    await alice.post("/v1/friends", { shareKey: bob.shareKey, via: "qr" });
+    await alice.post("/v1/friends", bob.qr());
     await alice.get("/v1/me");
     await alice.get("/v1/me");
     await h.call("/v1/auth/session"); // ログインしていない

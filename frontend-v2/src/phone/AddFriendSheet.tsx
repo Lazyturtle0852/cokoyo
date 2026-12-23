@@ -13,8 +13,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { api } from '../api/client';
 import { mockBackend } from '../api/mockBackend';
-import { shareLink, storyLink, useMockBackend } from '../config';
+import { meetLink, shareLink, storyLink, useMockBackend } from '../config';
 import { QrScanner } from './QrScanner';
+import { useFriendQr } from './useFriendQr';
 import { appUrl, drawStory, shareStory, tweetUrl } from './share';
 import { Avatar } from './ui';
 
@@ -33,6 +34,7 @@ export function AddFriendSheet() {
   // QR を見せている間は、読み取った相手との成立を裏で確認する。
   const known = useRef<Set<string> | null>(null);
   const showingQr = open && sheet.mode === 'show';
+  const myQr = useFriendQr(showingQr);
   useEffect(() => {
     if (!showingQr) { known.current = null; return; }
     const timer = window.setInterval(() => { void reloadFriends(true); }, 3000);
@@ -51,8 +53,8 @@ export function AddFriendSheet() {
 
   const reset = () => { setManualKey(''); };
 
-  const add = (shareKey: string, via: 'qr' | 'link', name: string) => run(name, async () => {
-    const r = await api.addFriend(shareKey, via);
+  const add = (shareKey: string, via: 'qr' | 'link', name: string, qrToken?: string) => run(name, async () => {
+    const r = await api.addFriend(shareKey, via, qrToken);
     await reloadFriends();
     closeSheet();
     reset();
@@ -109,8 +111,13 @@ export function AddFriendSheet() {
               <>
                 <p className="lead">目の前の相手に読み取ってもらいます。読み取ると、すぐにフレンドになります。</p>
                 <div className="qr" aria-label="あなたのQRコード">
-                  <QRCodeSVG value={link} size={148} level="M" fgColor="#1C1917" bgColor="#FFFFFF" />
+                  {myQr.state === 'loading'
+                    ? <span className="row-note">QRを準備しています…</span>
+                    : <QRCodeSVG value={myQr.state === 'ready' ? meetLink(me.shareKey, myQr.token) : link} size={184} level="M" fgColor="#1C1917" bgColor="#FFFFFF" />}
                 </div>
+                {myQr.state === 'offline' && (
+                  <p className="scan-msg" role="status">通信できないため、いま読み取ると<b>申請</b>になります。つながると、自動で切り替わります。</p>
+                )}
                 <button className="btn btn-primary btn-icon" onClick={() => setAddMode('scan')}>
                   <ScanIcon />QRを読み込む
                 </button>
@@ -120,10 +127,10 @@ export function AddFriendSheet() {
             {sheet.mode === 'scan' && (
               <>
                 <p className="lead">相手の「フレンドを追加」に出ているQRを読み取ります。カメラで読み取ると、すぐにフレンドになります。</p>
-                <QrScanner onKey={(key, from) => {
+                <QrScanner onKey={(key, from, qrToken) => {
                   if (key === me.shareKey) { showToast('これはあなた自身のQRコードです'); return; }
                   // 写真やストーリーズのQRは、目の前の相手とは限らないので申請にする
-                  if (from === 'camera') void add(key, 'qr', 'QRコードを読み取った');
+                  if (from === 'camera') void add(key, 'qr', 'QRコードを読み取った', qrToken);
                   else void add(key, 'link', from === 'photo' ? '写真のQRで申請' : 'ストーリーズのQRで申請');
                 }} />
                 {candidates.length > 0 && (
@@ -131,7 +138,7 @@ export function AddFriendSheet() {
                     <p className="demo-cap">（デモ）読み取る相手を選ぶ</p>
                     <div className="cands">
                       {candidates.map((p) => (
-                        <button className="cand" key={p.userId} onClick={() => void add(p.shareKey, 'qr', 'QRコードを読み取った')}>
+                        <button className="cand" key={p.userId} onClick={() => void add(p.shareKey, 'qr', 'QRコードを読み取った', mockBackend.sim.qrToken(p.userId))}>
                           <Avatar userId={p.userId} name={p.name} small /><span>{p.name}</span>
                         </button>
                       ))}

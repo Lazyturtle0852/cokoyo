@@ -27,11 +27,19 @@ export function shareKeyFrom(text: string): string | null {
   } catch { return null; }
 }
 
+/** 読んだQRに付いている、対面のQRの合言葉（src/config.ts の meetLink）。無ければ空文字 */
+const qrTokenFrom = (text: string) => {
+  try {
+    const t = new URL(text.trim()).searchParams.get('t') ?? '';
+    return /^[0-9A-Za-z._-]{1,64}$/.test(t) ? t : '';
+  } catch { return ''; }
+};
+
 type Detect = (source: HTMLVideoElement, canvas: HTMLCanvasElement) => Promise<string | null>;
 
 /**
  * どこから読んだか。
- *   camera … アプリのカメラで、目の前の相手のQRを読んだ（すぐフレンド）
+ *   camera … アプリのカメラで、目の前の相手のQRを読んだ（合言葉が有効なら、すぐフレンド）
  *   photo  … 写真（スクショ）から読んだ（申請）
  *   story  … カメラで読んだが、ストーリーズの画像のQRだった（申請）
  */
@@ -100,7 +108,7 @@ async function makeDetector(): Promise<Detect> {
 const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isStandalone = () => window.matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
 
-export function QrScanner({ onKey }: { onKey(shareKey: string, from: QrSource): void }) {
+export function QrScanner({ onKey }: { onKey(shareKey: string, from: QrSource, qrToken: string): void }) {
   const [state, setState] = useState<State>('idle');
   const [wrong, setWrong] = useState(false);
   const [photoMsg, setPhotoMsg] = useState('');
@@ -142,7 +150,7 @@ export function QrScanner({ onKey }: { onKey(shareKey: string, from: QrSource): 
         const text = v.readyState >= 2 ? await detect(v, canvas.current as HTMLCanvasElement).catch(() => null) : null;
         if (text) {
           const key = shareKeyFrom(text);
-          if (key) { done.current = true; stop(); onKeyRef.current(key, isStoryQr(text) ? 'story' : 'camera'); return; }
+          if (key) { done.current = true; stop(); onKeyRef.current(key, isStoryQr(text) ? 'story' : 'camera', qrTokenFrom(text)); return; }
           setWrong(true);
         }
         timer.current = window.setTimeout(() => void loop(), 180);
@@ -163,7 +171,7 @@ export function QrScanner({ onKey }: { onKey(shareKey: string, from: QrSource): 
     try {
       const text = await readPhoto(f);
       const key = text ? shareKeyFrom(text) : null;
-      if (key) { stop(); onKeyRef.current(key, 'photo'); return; }
+      if (key) { stop(); onKeyRef.current(key, 'photo', ''); return; }
       setPhotoMsg(!text
         ? 'この写真からはQRコードが見つかりませんでした。QRが大きく写るようにスクショし直してみてください。'
         : 'COKOYOのフレンド用のQRではないようです。相手の「フレンドを追加」に出ているQRか、ストーリーズの画像のQRを読み込んでください。');
