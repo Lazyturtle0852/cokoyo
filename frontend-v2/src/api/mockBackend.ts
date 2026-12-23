@@ -452,9 +452,8 @@ function addFriend(uid: string, body: Body) {
   if (target === uid) return E(400, 'self', '自分のQRコードです');
   if (blockedBy(uid, target)) return E(409, 'blocked_by_you', 'ブロック中の相手です。フレンド画面で解除してください');
   if (isFriend(uid, target)) return E(409, 'already_friends', `${db.users[target].name}さんとはすでにフレンドです`);
-  // 相手にブロックされている場合は、ブロックされていることが分からないよう「申請した」と同じ形で返す
-  if (blockedBy(target, uid)) return ok({ status: 'requested', requestId: rand('fr_', 8), user: publicUser(target) }, 202);
-  if (via === 'qr' || db.friendRequests.some((r) => r.from === target && r.to === uid)) {
+  // 相手にブロックされている場合も、それが分からないよう、ふつうの申請として残す（相手には解除するまで出ない）
+  if (!blockedBy(target, uid) && (via === 'qr' || db.friendRequests.some((r) => r.from === target && r.to === uid))) {
     makeFriends(uid, target);
     return ok({ status: 'friends', user: publicUser(target) }, 201);
   }
@@ -604,9 +603,10 @@ function greet(uid: string, other: string) {
   db.greetings ??= [];
   const last = db.greetings.find((g) => g.from === uid && g.to === other);
   const recent = !!last && Date.now() - new Date(last.at).getTime() < GREET_QUIET_MS;
-  if (!recent && !blockedBy(other, uid)) {
+  if (!recent) {
+    // ブロックされていても時刻は残す（送り直したときの返事を変えないため）。受け手には出さない
     db.greetings = db.greetings.filter((g) => g !== last);
-    db.greetings.push({ from: uid, to: other, at: new Date().toISOString() });
+    db.greetings.push({ from: uid, to: other, at: new Date().toISOString(), seen: blockedBy(other, uid) });
   }
   return ok({ userId: other, status: recent ? 'already' : 'sent' }, 202);
 }

@@ -121,8 +121,8 @@ export function createRepo(db: Db) {
     ),
     greeting: db.prepare("SELECT created_at FROM greetings WHERE from_id = ? AND to_id = ?"),
     upsertGreeting: db.prepare(
-      `INSERT INTO greetings (from_id, to_id, created_at) VALUES (?, ?, ?)
-       ON CONFLICT(from_id, to_id) DO UPDATE SET created_at = excluded.created_at, seen_at = NULL`,
+      `INSERT INTO greetings (from_id, to_id, created_at, seen_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT(from_id, to_id) DO UPDATE SET created_at = excluded.created_at, seen_at = excluded.seen_at`,
     ),
     greetingsTo: db.prepare("SELECT from_id, created_at FROM greetings WHERE to_id = ? AND created_at > ? AND seen_at IS NULL ORDER BY created_at DESC"),
     pruneGreetingsTo: db.prepare("DELETE FROM greetings WHERE to_id = ? AND created_at <= ?"),
@@ -489,7 +489,11 @@ export function createRepo(db: Db) {
     // ── YO！（送り手→受け手で1行。送り直すと時刻だけ新しくなる） ──────
     lastGreeting: (from: number, to: number) =>
       one<{ created_at: string }>(q.greeting.get(from, to))?.created_at ?? null,
-    saveGreeting: (from: number, to: number) => void q.upsertGreeting.run(from, to, new Date().toISOString()),
+    /** deliver が false なら、送った時刻だけ残して受け手には出さない（受け手が送り手をブロックしているとき） */
+    saveGreeting(from: number, to: number, deliver: boolean): void {
+      const now = new Date().toISOString();
+      q.upsertGreeting.run(from, to, now, deliver ? null : now);
+    },
     /** since より新しいものを返し、古いものは消す */
     greetingsTo(to: number, since: string): Array<{ from_id: number; created_at: string }> {
       q.pruneGreetingsTo.run(to, since);
