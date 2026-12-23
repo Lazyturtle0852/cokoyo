@@ -723,10 +723,10 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
     };
 
     if (existing?.status === "pending") {
-      // 相手からの申請が来ていれば、その場でフレンドにする。
+      // 相手からの申請が来ていれば、その場でフレンドにする（その相手にブロックされているときは除く）。
       // 自分が出した申請が残っているときも、QRなら目の前にいるので、その場でフレンドにする
       // （この行を残したままにすると、相手の画面に「承認待ち」がいつまでも出てしまう）。
-      if (existing.requested_by !== me.id || (via === "qr" && !blockedByThem)) {
+      if (!blockedByThem && (existing.requested_by !== me.id || via === "qr")) {
         repo.acceptRequest(existing);
         return friends();
       }
@@ -760,6 +760,8 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
     if (!other || (row.user_low !== me.id && row.user_high !== me.id)) {
       fail(404, "request_not_found", "この申請は見つかりません");
     }
+    // 申請した後でこちらをブロックした相手とは、フレンドにしない。取り消された申請と同じに見せる。
+    if (repo.isBlocking(other.id, me.id)) fail(404, "request_not_found", "この申請は見つかりません");
     repo.acceptRequest(row);
     return c.json({ status: "friends", user: toRef(other) });
   });
@@ -814,6 +816,8 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
     // ベストフレンドとその申請は解除する。フレンド関係そのものは消さない。
     const row = repo.getFriendship(me.id, other.id);
     if (row) repo.clearBest(row);
+    // 自分から出していた申請は取り下げる。残すと、相手が承認できてしまう。
+    if (row?.status === "pending" && row.requested_by === me.id) repo.deleteFriendship(row);
 
     const response: BlockResponse = { userId: other.user_id, blocked: true };
     return c.json(response);

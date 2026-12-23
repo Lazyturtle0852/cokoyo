@@ -47,7 +47,7 @@ MAC は 12 桁の 16 進数または `:` / `-` 区切り。アカウント間で
 | `GET /friends/suggestions` | 「知り合いかも」。`{suggestions: [{userId, displayName, avatar?, mutual: UserRef[]}]}` |
 | `POST /friend-requests/:requestId/accept` / `decline` | 申請の承認・拒否 |
 | `POST` / `DELETE /friends/:userId/best` | ベストフレンド申請・解除 |
-| `POST` / `DELETE /friends/:userId/block` | ブロック・解除 |
+| `POST` / `DELETE /friends/:userId/block` | ブロック・解除。ブロックすると、自分からその相手に出していた申請は取り下げる |
 | `POST /friends/:userId/reactions` | `{count, sendId?}`。スライムへのリアクション。同じ `sendId` の送り直しは足さない |
 | `POST /friends/:userId/greet` | YO！（わたしもキャンパスにいるよ）。202 と `{userId, status: "sent"\|"already"}`。今日来校の記録が無ければ 409。同じ相手へは 30 分に 1 回だけ保存・通知（それ以内は `already`）。かくれんぼ中でも送れる。ブロックされていれば黙って捨てる |
 | `GET /greetings` | 届いている YO！ `{greetings: [{userId, at}]}`（新しい順、3 時間以内、フレンドのみ） |
