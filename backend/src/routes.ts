@@ -784,9 +784,9 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
 
     const row = repo.getFriendship(me.id, other.id);
     if (!row || row.status !== "friends") fail(404, "user_not_found", "この相手は見つかりません");
-    if (repo.isBlocking(me.id, other.id) || repo.isBlocking(other.id, me.id)) {
-      fail(409, "blocked", "ブロック中はベストフレンドにできません");
-    }
+    // 断るのは、自分がブロックしているときだけ。相手にブロックされているときは、ふつうの申請と同じに扱う
+    // （断ると、ブロックされていると分かってしまう）。相手の一覧には、ブロックを解除するまで出ない。
+    if (repo.isBlocking(me.id, other.id)) fail(409, "blocked", "ブロック中はベストフレンドにできません");
 
     repo.setBest(row, me.id, true);
     const updated = repo.getFriendship(me.id, other.id) as FriendshipRow;

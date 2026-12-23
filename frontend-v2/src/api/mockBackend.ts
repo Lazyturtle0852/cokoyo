@@ -474,7 +474,8 @@ const notFriend = (uid: string, other: string) => (!db.users[other] || !isFriend
 // POST /v1/friends/:id/best — ベストフレンドを申請（相手から申請が来ていれば承認）
 function requestBest(uid: string, other: string) {
   const err = notFriend(uid, other); if (err) return err;
-  if (blockedEither(uid, other)) return E(409, 'blocked', 'ブロック中はベストフレンドにできません');
+  // 相手にブロックされているときは断らない（ブロックされていると分かってしまうため）
+  if (blockedBy(uid, other)) return E(409, 'blocked', 'ブロック中はベストフレンドにできません');
   if (!isBest(uid, other)) {
     if (db.bestRequests.some((r) => r.from === other && r.to === uid)) {
       db.bestRequests = db.bestRequests.filter((r) => !(r.from === other && r.to === uid));
