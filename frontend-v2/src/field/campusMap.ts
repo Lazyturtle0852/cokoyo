@@ -68,9 +68,9 @@ const PLACES: Partial<Record<BuildingKey, Pt>> = {
 /** 札の位置を建物のまんなかからずらす（となりの札と重なるもの） */
 const SHIFT: Partial<Record<BuildingKey, Pt>> = { omega: [0, -8], lounge: [-2, 3], mu: [13, -25] };
 
-/** スライムを札のどこに立たせるか。書いていなければ上。となりの札が近い館は、横か下 */
-const PIN_SIDE: Partial<Record<BuildingKey, 'left' | 'right' | 'bottom'>> = {
-  kappa: 'right', epsilon: 'right', iota: 'right', omicron: 'right', lambda: 'right', omega: 'right', zeta: 'right', nmc: 'left', mu: 'bottom',
+/** 人の点を札のどちら側に並べるか。書いていなければ下。となりの札が近い館は横 */
+const DOT_SIDE: Partial<Record<BuildingKey, 'left' | 'right'>> = {
+  kappa: 'right', epsilon: 'right', iota: 'right', omicron: 'right', lambda: 'right', omega: 'right', zeta: 'right',
 };
 
 /** 札の字の大きさ。どの場所も同じ */
@@ -92,8 +92,8 @@ export interface MapBuilding {
   cy: number;
   /** 札の幅 */
   tagW: number;
-  /** スライムを立たせる点と、その点のどちら側か */
-  pin: { x: number; y: number; side: 'top' | 'left' | 'right' | 'bottom' };
+  /** 人の点を並べる側 */
+  side: 'bottom' | 'left' | 'right';
   /** 人がいるときだけ出す（大学のWi-Fiの記録が一度も無い場所） */
   onlyLive?: boolean;
 }
@@ -119,19 +119,38 @@ export const MAP_BUILDINGS: MapBuilding[] = ORDER.map((key) => {
   const shape = shapes[key];
   const cx = Math.min(MAP_W - tagW / 2 - 4, Math.max(tagW / 2 + 4, px + dx));
   const cy = py + dy;
-  const side = PIN_SIDE[key] ?? 'top';
   return {
     key, tag, label, tagW, cx, cy,
-    pin: {
-      side,
-      x: side === 'left' ? cx - tagW / 2 : side === 'right' ? cx + tagW / 2 : cx,
-      y: side === 'top' ? cy - TAG_H / 2 : side === 'bottom' ? cy + TAG_H / 2 : cy,
-    },
+    side: DOT_SIDE[key] ?? 'bottom',
     ...(box && shape ? { points: pts(shape, 5) } : {}),
     ...(box && href ? { lit: { href, x: box[0], y: box[1], w: box[2], h: box[3] } } : {}),
     ...(key === 'pe-buildings' ? { onlyLive: true } : {}),
   };
 });
+
+/** 人の点の大きさと間隔 */
+export const DOT_R = 4.2;
+const DOT_STEP = 11;
+const DOT_COLS = 5;
+/** Μは、西どなりのι館の点に当たらないよう幅を詰める */
+const DOT_COLS_OF: Partial<Record<BuildingKey, number>> = { mu: 4 };
+/** 点で出すのは10人まで（ふつうは5つずつ2段）。それより多い分は「+3」のように出す */
+const DOT_MAX = 10;
+
+/** 札のそばに並べる、人の点の位置 */
+export function dotsOf(b: MapBuilding, count: number): { dots: Pt[]; more?: { x: number; y: number; n: number } } {
+  const n = Math.min(count, DOT_MAX);
+  const cols = DOT_COLS_OF[b.key] ?? DOT_COLS;
+  const rows = Math.ceil(n / cols);
+  const width = Math.min(n, cols) * DOT_STEP;
+  const left = b.side === 'left' ? b.cx - b.tagW / 2 - 2 - width : b.side === 'right' ? b.cx + b.tagW / 2 + 2 : b.cx - width / 2;
+  const top = b.side === 'bottom' ? b.cy + TAG_H / 2 + 1.5 : b.cy - (rows * DOT_STEP) / 2;
+  const dots = Array.from({ length: n }, (_, i): Pt => [
+    left + ((i % cols) + 0.5) * DOT_STEP,
+    top + (Math.floor(i / cols) + 0.5) * DOT_STEP,
+  ]);
+  return count > n ? { dots, more: { x: left + width + 2, y: top + (rows * DOT_STEP) / 2, n: count - n } } : { dots };
+}
 
 /** カードの小さな絵に写す範囲（正方形の viewBox）。絵に無い場所は undefined */
 export function thumbBox(b: MapBuilding): string | undefined {

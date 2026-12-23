@@ -12,8 +12,8 @@
 
 import { useState } from 'react';
 import { useApp } from '../app/AppContext';
-import { colorOf, eventOf, selfColor, shade, slimeSvg } from '../field/campusField';
-import { MAP_BUILDINGS, MAP_H, MAP_IMAGE, MAP_W, TAG_FONT, TAG_H, thumbBox, type MapBuilding } from '../field/campusMap';
+import { colorOf, selfColor, shade } from '../field/campusField';
+import { DOT_R, dotsOf, MAP_BUILDINGS, MAP_H, MAP_IMAGE, MAP_W, TAG_FONT, TAG_H, thumbBox, type MapBuilding } from '../field/campusMap';
 import { Avatar, Icon, when } from './ui';
 
 const SELF_ID = '__self';
@@ -101,39 +101,12 @@ export function CampusMap() {
             <text className="map-credit" x={MAP_W - 8} y={MAP_H - 7} textAnchor="end" fontSize="7">© OpenStreetMap contributors</text>
           </svg>
 
-          {/* スライムは建物の上にのせる。SVGの座標を％に直して重ねる */}
-          <div className="map-pins">
-            {MAP_BUILDINGS.map((b) => {
-              const pins = byBuilding.get(b.key);
-              if (!pins?.length) return null;
-              return (
-                <button
-                  key={b.key}
-                  className={`map-pin ${b.pin.side}${picked === b.key ? ' on' : ''}`}
-                  // 札のすぐそばに立たせて、字を隠さないようにする
-                  style={{ left: `${(b.pin.x / MAP_W) * 100}%`, top: `${(b.pin.y / MAP_H) * 100}%` }}
-                  onClick={() => setPicked((p) => (p === b.key ? null : b.key))}
-                  aria-label={`${b.label}に${pins.length}人`}
-                >
-                  {pins.slice(0, 3).map((p) => (
-                    <span
-                      key={p.id}
-                      className={`map-slime${p.self ? ' self' : ''}`}
-                      dangerouslySetInnerHTML={{ __html: slimeSvg(p.color, eventOf()) }}
-                    />
-                  ))}
-                  {pins.length > 3 && <span className="map-more">+{pins.length - 3}</span>}
-                </button>
-              );
-            })}
-          </div>
-
           <svg className="map-svg map-names" viewBox={`0 0 ${MAP_W} ${MAP_H}`} aria-hidden="true">
             {MAP_BUILDINGS.map((b) => (
               <Tag
                 key={b.key}
                 b={b}
-                count={byBuilding.get(b.key)?.length ?? 0}
+                pins={byBuilding.get(b.key) ?? []}
                 on={picked === b.key}
                 onPick={() => setPicked((p) => (p === b.key ? null : b.key))}
               />
@@ -219,13 +192,18 @@ function Building({ b, count, on, onPick }: { b: MapBuilding; count: number; on:
   );
 }
 
-/** 名前の札。スライムより手前に出すので、何人いても字が隠れず、押せる。読み上げは Building のほうで足りる */
-function Tag({ b, count, on, onPick }: { b: MapBuilding; count: number; on: boolean; onPick(): void }) {
-  if (b.onlyLive && !count) return null;
+/** 名前の札と、そこにいる人の点（1人1つ）。読み上げは Building のほうで足りる */
+function Tag({ b, pins, on, onPick }: { b: MapBuilding; pins: Pin[]; on: boolean; onPick(): void }) {
+  if (b.onlyLive && !pins.length) return null;
+  const { dots, more } = dotsOf(b, pins.length);
   return (
-    <g className={`map-name${count ? ' live' : ''}${on ? ' on' : ''}`} onClick={onPick}>
+    <g className={`map-name${pins.length ? ' live' : ''}${on ? ' on' : ''}`} onClick={onPick}>
       <rect x={b.cx - b.tagW / 2} y={b.cy - TAG_H / 2} width={b.tagW} height={TAG_H} rx={TAG_H / 2} />
       <text x={b.cx} y={b.cy + 0.5} textAnchor="middle" dominantBaseline="central" fontSize={TAG_FONT} fontWeight="700">{b.tag}</text>
+      {dots.map(([x, y], i) => (
+        <circle key={pins[i].id} className={pins[i].self ? 'self' : undefined} cx={x} cy={y} r={DOT_R} fill={pins[i].color} />
+      ))}
+      {more && <text className="map-more" x={more.x} y={more.y} dominantBaseline="central" fontSize="10" fontWeight="700">+{more.n}</text>}
     </g>
   );
 }
