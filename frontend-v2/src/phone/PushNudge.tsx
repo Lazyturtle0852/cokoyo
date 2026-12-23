@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { api } from '../api/client';
 import { enablePush, pushEnabled, pushSupport } from '../app/push';
+import { jp } from './jp';
 
 const KEY = 'cokoyo-push-nudge:v1';
 const REST_MS = 14 * 24 * 60 * 60 * 1000;
@@ -36,10 +37,10 @@ export function PushNudge({ friend }: { friend: string }) {
     catch (e) { showToast(e instanceof Error ? e.message : '通知を設定できませんでした'); }
     finally { setBusy(false); }
   };
-  return (
+  return jp(
     <div className="card nudge" role="note">
       <p className="nudge-title">{friend}さんのYO！に、すぐ気づけるように</p>
-      <p className="row-note">フレンドがキャンパスからYO！したときだけ、スマホに知らせます。</p>
+      <p className="row-note">フレンドがキャンパスからYO！したときだけ知らせます。ロック画面にフレンドの名前が出るので、自分の端末でだけオンにしてください。</p>
       <div className="inline-actions">
         <button className="mini-btn primary" onClick={() => void turnOn()} disabled={busy}>通知をオンにする</button>
         <button className="mini-btn" onClick={rest}>あとで</button>

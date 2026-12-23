@@ -10,6 +10,7 @@ import { DeviceSetup } from './DeviceSetup';
 import { PushSetting } from './PushSetting';
 import { SlimeColorPicker } from './SlimeColorPicker';
 import { fullDate } from './ui';
+import { jp } from './jp';
 
 
 export function Settings() {
@@ -61,7 +62,7 @@ export function Settings() {
   };
   const logout = (all: boolean) => signOut(all ? '全端末からログアウト' : 'ログアウト', all ? api.logoutAll : api.logout);
 
-  return <>
+  return jp(<>
     <div className="sec"><h3>プロフィール</h3></div>
     <div className="card">
       {editingName ? <>
@@ -147,5 +148,5 @@ export function Settings() {
     <div className="card about"><p>位置情報は使いません。キャンパスのWiFiにつながっているかどうかを、大学側のAPIに問い合わせて確認します。</p>
       <p className="legal-links"><a href="./about/">COKOYOについて</a><a href="./terms/">利用規約</a><a href="./privacy/">プライバシーポリシー</a></p>
       <p className="muted">試作品・{useMockBackend ? 'バックエンドは模擬' : `接続先 ${config.apiBaseUrl}`}</p></div>
-  </>;
+  </>);
 }

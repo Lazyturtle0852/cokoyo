@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { api } from '../api/client';
 import { disablePush, enablePush, pushEnabled, pushSupport } from '../app/push';
+import { jp } from './jp';
 
 export function PushSetting() {
   const { me, showToast } = useApp();
@@ -42,7 +43,7 @@ export function PushSetting() {
     }
   };
 
-  return <>
+  return jp(<>
     <div className="sec"><h3>通知</h3></div>
     <div className="card">
       <div className="kv">
@@ -67,5 +68,5 @@ export function PushSetting() {
       )}
       {support === 'unsupported' && <p className="row-note push-note">このブラウザは通知に対応していません。</p>}
     </div>
-  </>;
+  </>);
 }

@@ -14,6 +14,7 @@ import { macProblem, readMac } from '../app/mac';
 import { api, callLog, type ApiError } from '../api/client';
 import { deviceLabel, GUIDE, WifiSetup, type Os } from './MacGuide';
 import { Icon } from './ui';
+import { jp } from './jp';
 
 type Where = 'here' | 'away' | 'never';
 
@@ -41,6 +42,8 @@ export function DeviceSetup({ head, onDone, onLater, later }: {
   const [doubt, setDoubt] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<'present' | 'absent' | 'unknown' | null>(null);
+  /** この画面で登録した端末。「登録し直す」では、増やさずにこれを直す */
+  const [saved, setSaved] = useState<number | null>(null);
   const address = ADDRESS[os];
 
   const save = async (mac: string) => {
@@ -48,8 +51,10 @@ export function DeviceSetup({ head, onDone, onLater, later }: {
     callLog.begin('端末を登録');
     try {
       const same = me?.macs.filter((m) => m.label.startsWith(deviceLabel(os))).length ?? 0;
-      await api.addMac(mac, same ? `${deviceLabel(os)} ${same + 1}` : deviceLabel(os));
-      setMe(await api.getMe());
+      if (saved !== null) await api.editMac(saved, { mac });
+      else setSaved((await api.addMac(mac, same ? `${deviceLabel(os)} ${same + 1}` : deviceLabel(os))).id);
+      // 登録はできているので、読み直しに失敗しても「登録できなかった」とは出さない（次に開いたときにそろう）
+      await api.getMe().then(setMe).catch(() => {});
       forgetCheck();
       setText('');
       const r = await check(true);
@@ -72,14 +77,14 @@ export function DeviceSetup({ head, onDone, onLater, later }: {
   const paste = async () => {
     setError('');
     try { read(await navigator.clipboard.readText()); }
-    catch { setTyping(true); setError('自動で貼り付けられませんでした。下の欄を長押しして「ペースト」を選んでください'); }
+    catch { setTyping(true); setError('自動で貼り付けられませんでした。下の欄を長押しして、貼り付けてください'); }
   };
 
   if (result) return <Result result={result} onDone={onDone} away={where === 'away'} onAgain={() => { setResult(null); setWhere('here'); }} />;
 
   const pickOs = (o: Os) => { setOs(o); setPicking(false); setError(''); setDoubt(null); setTyping(o === 'android'); };
 
-  return (
+  return jp(
     <div className="setup">
       {head}
       <div className="setup-os">
@@ -106,7 +111,7 @@ export function DeviceSetup({ head, onDone, onLater, later }: {
         {doubt ? (
           <div className="notice" role="alertdialog" aria-label="アドレスの確認">
             <p><b>スマホ本体の番号かもしれません</b></p>
-            <p>「設定 › 一般 › 情報」などに出ている番号では、見つけられません。WiFiの設定の中にある「{address}」をコピーしてください。</p>
+            <p>「設定 › 一般 › 情報」の番号だと、見つけられないことがあります。WiFiの設定の「{address}」からコピーしたなら、このまま登録で大丈夫です。</p>
             <div className="inline-actions">
               <button className="mini-btn primary" onClick={() => setDoubt(null)}>コピーし直す</button>
               <button className="mini-btn" onClick={() => void save(doubt)}>このまま登録</button>
@@ -146,15 +151,16 @@ export function DeviceSetup({ head, onDone, onLater, later }: {
 /** 登録した直後の結果 */
 function Result({ result, away, onDone, onAgain }: { result: 'present' | 'absent' | 'unknown'; away: boolean; onDone(): void; onAgain(): void }) {
   const ok = result === 'present';
-  return (
+  return jp(
     <div className="setup setup-result">
       <div className="done-mark"><Icon.Check /></div>
       <h2 className="ob-title">{ok ? '見つかりました！' : '登録できました'}</h2>
       <p className="ob-lead">{ok
-        ? 'あなたがキャンパスにいることが、フレンドに伝わるようになりました。'
-        : away ? '次にキャンパスのWiFiにつながると、来たことがフレンドに伝わります。'
+        ? 'これからは、フレンドが確認すると、あなたが来ているか分かります。'
+        : result === 'unknown' ? '今は大学側を確認できませんでした。あとで、ホームから確認してみてください。'
+        : away ? '次にキャンパスのWiFiにつなぐと、フレンドが確認したときに、来ていることが分かります。'
         : 'WiFiにつないだばかりだと、まだ見つかりません。10分ほどたったら、ホームで在校確認を押してみてください。'}</p>
-      {!ok && !away && <p className="row-note">それでも出ないときは、別のWiFiの番号かもしれません。<button className="link-btn" onClick={onAgain}>登録し直す</button></p>}
+      {result === 'absent' && !away && <p className="row-note">それでも出ないときは、別のWiFiの番号かもしれません。<button className="link-btn" onClick={onAgain}>登録し直す</button></p>}
       <button className="btn btn-primary" onClick={onDone}>つぎへ</button>
     </div>
   );
@@ -169,25 +175,25 @@ function Shots({ os, away }: { os: Os; away: boolean }) {
     ios: [
       { say: away ? <>設定 › <b>Wi-Fi</b> を開き、右上の<b>「編集」</b>を押す</> : <>設定 › <b>Wi-Fi</b> を開く</>, rows: [] as [string, ReactNode, boolean?][] },
       { say: <>キャンパスのWiFiの右の <b>ⓘ</b> を押す</>, rows: [[away ? net : `✓ ${net}`, <i className="tap">ⓘ</i>] as [string, ReactNode]] },
-      { say: <><b>{a}</b>を{last}<small>上が「ローテーション」なら、先に「固定」へ</small></>, rows: [['プライベートWi-Fiアドレス', '固定'], [a, 'A2:3F:9C:…', true]] as [string, ReactNode, boolean?][] },
+      { say: <><b>{a}</b>を<span className="ph">{last}</span><small>上が「ローテーション」なら、先に「固定」へ</small></>, rows: [['プライベートWi-Fiアドレス', '固定'], [a, 'A2:3F:9C:…', true]] as [string, ReactNode, boolean?][] },
     ],
     android: [
-      { say: <>設定 › <b>ネットワークとインターネット</b> › <b>インターネット</b></>, rows: [] as [string, ReactNode, boolean?][] },
+      { say: <>設定 › <b>ネットワークとインターネット</b> › <b>インターネット</b><small>「接続」や「Wi-Fi」の機種もあります</small></>, rows: [] as [string, ReactNode, boolean?][] },
       { say: <>{away ? <>「保存済みネットワーク」から</> : null}キャンパスのWiFiの<b>歯車</b>を押す</>, rows: [[net, <i className="tap">⚙︎</i>] as [string, ReactNode]] },
-      { say: <>下のほうの<b>{a}</b>を写す</>, rows: [[a, 'a2:3f:9c:…', true]] as [string, ReactNode, boolean?][] },
+      { say: <><b>詳細設定</b>の中の<b>{a}</b>を写す<small>機種によって、名前や場所が少し違います</small></>, rows: [[a, 'a2:3f:9c:…', true]] as [string, ReactNode, boolean?][] },
     ],
     mac: [
       { say: <>システム設定 › <b>Wi-Fi</b> を開く</>, rows: [] as [string, ReactNode, boolean?][] },
-      { say: <>キャンパスのWiFiの<b>「詳細…」</b>を押す</>, rows: [[net, <i className="tap">詳細…</i>] as [string, ReactNode]] },
+      { say: away ? <>下の<b>「詳細…」</b>から、キャンパスのWiFiの<b>「⋯」</b>› <b>このネットワークの詳細</b></> : <>キャンパスのWiFiの<b>「詳細…」</b>を押す</>, rows: [[net, <i className="tap">{away ? '⋯' : '詳細…'}</i>] as [string, ReactNode]] },
       { say: <><b>{a}</b>をコピー<small>上が「ローテーション」なら、先に「固定」へ</small></>, rows: [['プライベートWi-Fiアドレス', '固定'], [a, 'a2:3f:9c:…', true]] as [string, ReactNode, boolean?][] },
     ],
     windows: [
       { say: <>設定 › <b>ネットワークとインターネット</b> › <b>Wi-Fi</b></>, rows: [] as [string, ReactNode, boolean?][] },
-      { say: <>キャンパスのWiFiの<b>「プロパティ」</b>を押す</>, rows: [[`${net} のプロパティ`, <i className="tap">›</i>] as [string, ReactNode]] },
+      { say: away ? <><b>「既知のネットワークの管理」</b>から、キャンパスのWiFiを選ぶ</> : <>キャンパスのWiFiの<b>「プロパティ」</b>を押す</>, rows: [[away ? net : `${net} のプロパティ`, <i className="tap">›</i>] as [string, ReactNode]] },
       { say: <><b>{a}</b>をコピー</>, rows: [['ランダムなハードウェアアドレス', 'オン'], [a, 'A2-3F-9C-…', true]] as [string, ReactNode, boolean?][] },
     ],
   }[os];
-  return (
+  return jp(
     <ol className="shots">
       {steps.map((s, i) => (
         <li key={i}>

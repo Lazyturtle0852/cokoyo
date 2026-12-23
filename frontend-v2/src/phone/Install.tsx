@@ -8,6 +8,7 @@
 
 import { useState } from 'react';
 import { isIOS, useInstall } from '../app/install';
+import { jp } from './jp';
 
 const ShareIcon = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"
@@ -34,7 +35,7 @@ const Preview = () => (
 /** 端末ごとの追加のしかた */
 function Steps() {
   if (isIOS()) {
-    return (
+    return jp(
       <ol className="steps">
         <li><span>画面の下（または上）にある<b>共有</b>ボタン<span className="inst-ico"><ShareIcon /></span>を押す</span></li>
         <li><span>メニューを下にたどって<b>「ホーム画面に追加」</b><span className="inst-ico"><PlusSquare /></span>を押す</span></li>
@@ -42,7 +43,7 @@ function Steps() {
       </ol>
     );
   }
-  return (
+  return jp(
     <ol className="steps">
       <li><span>画面の右上の<b>⋮</b>（メニュー）を押す</span></li>
       <li><span><b>「アプリをインストール」</b>または<b>「ホーム画面に追加」</b>を押す</span></li>
@@ -62,7 +63,7 @@ export function InstallStep({ onNext }: { onNext(): void }) {
     if (ok) onNext();
   };
 
-  return (
+  return jp(
     <div className="content ob">
       <div className="ob-hero inst-hero">
         <div className="wordmark big">COK<span>O</span>YO</div>
@@ -86,7 +87,7 @@ export function InstallCard() {
   const [open, setOpen] = useState(false);
   if (!canOffer) return null;
 
-  return (
+  return jp(
     <div className="card inst-card">
       <div className="inst-head">
         <Preview />

@@ -52,11 +52,13 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
 /* ---------- 本番（body.plain）: 枠を外して画面いっぱいに ---------- */
 /* 本物のスマホで見るので、偽のステータスバーも「あなたのスマホ」の注記も要らない。
    高さは dvh。iOS ではアドレスバーの出入りで vh がずれる。 */
+/* 文節で折る（src/phone/jp.tsx が、折ってよい場所に見えない区切りを入れる） */
+.jp { word-break: keep-all; overflow-wrap: anywhere; line-break: strict; }
 /* 見出しの、途中で折りたくないまとまり */
 .ph { display: inline-block; }
 /* 文の折り返し。1字だけの行と、単語の途中の改行をなくす。
-   auto-phrase（文節で折る）は Chrome だけ、balance は Safari 17.5 から効く。どちらも無ければ、これまでどおり */
-p, li > span, .ob-title, .check-title > span, .check-sub, .btn-hint, .fmeta, .pt-empty, .ssub, .toast, summary { text-wrap: balance; word-break: auto-phrase; }
+   balance は Safari 17.5 から効く。無ければ、これまでどおり */
+p, li > span, .ob-title, .check-title > span, .check-sub, .btn-hint, .fmeta, .pt-empty, .ssub, .toast, summary { text-wrap: balance; }
 
 body.plain { padding: 0; height: 100dvh; overflow: hidden; overscroll-behavior: none; }
 body.plain .device { width: 100%; max-width: none; height: 100dvh; padding: 0; border-radius: 0; background: var(--page); box-shadow: none; }

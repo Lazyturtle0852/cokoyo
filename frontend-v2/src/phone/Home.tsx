@@ -10,6 +10,7 @@ import { NewsCard } from './NewsCard';
 import { Avatar, Icon, isToday, when } from './ui';
 import { PushNudge } from './PushNudge';
 import { Section } from './Section';
+import { jp } from './jp';
 
 /** 前の確認からこれだけたったら、押し直しをすすめる */
 const STALE_MS = 5 * 60 * 1000;
@@ -44,11 +45,11 @@ export function Home() {
   const kick = lc ? `${when(lc.checkedAt)} に確認` : 'まだ確認していません';
   const seen = friends.friends.filter((f) => lc?.friends.some((r) => r.userId === f.userId && r.present));
   const title = noDevice ? (seen.length ? `${seen[0].displayName}さん${seen.length > 1 ? `たち${seen.length}人` : ''}がキャンパスにいます` : 'フレンド、来てるかな？') : !lc ? 'キャンパスにいる？' : unknown ? '在校を判定できません' : present ? 'キャンパスにいます' : 'キャンパス外です';
-  const sub = noDevice ? (seen.length ? 'あなたが来ても、まだ伝わりません' : 'ボタンで、フレンドの様子を確認') : !lc ? 'ボタンで、あなたとフレンドの様子を確認' : unknown ? '大学側の通信を確認できませんでした。もう一度お試しください' : present ? lc.me.building : '登録した端末がWiFiで見つかりません';
+  const sub = noDevice ? (seen.length ? '端末を登録すると、あなたが来たことも分かります' : 'ボタンで、フレンドの様子を確認') : !lc ? 'ボタンで、あなたとフレンドの様子を確認' : unknown ? '大学側の通信を確認できませんでした。もう一度お試しください' : present ? lc.me.building : '登録した端末がWiFiで見つかりません';
   const minutes = lc ? Math.floor((now - new Date(lc.checkedAt).getTime()) / 60000) : 0;
   const stale = fresh && minutes * 60000 >= STALE_MS;
   const hint = noDevice
-    ? '端末を登録すると、あなたが来たことも伝わり、ポイントが入ります'
+    ? '登録すると、来た日にポイントも入ります'
     : stale
     ? `${minutes}分前の確認です。もう一度確認してください`
     : me.hidden
@@ -76,7 +77,7 @@ export function Home() {
 
 
 
-  return (
+  return jp(
     <>
       <InstallCard />
       <NewsCard />
@@ -97,7 +98,7 @@ export function Home() {
             <ol className="steps">
               <li><span>スマホが <b>keiomobile2・eduroam・CNS</b> のどれかにつながっているか見る</span></li>
               <li><span>つないですぐは出ません。<b>10分ほどたってから</b>もう一度押す</span></li>
-              <li><span>今つないでいるWiFiのMACアドレスが、登録したものと同じか見る（WiFiごとに違います）</span></li>
+              <li><span>今つないでいるWiFiの番号（iPhoneなら「Wi-Fiアドレス」）が、登録したものと同じか見る（WiFiごとに違います）</span></li>
               <li><span>iPhone は、キャンパスのWiFiの<b>プライベートWi-Fiアドレス</b>を「<b>固定</b>」にする（「ローテーション」だと番号が変わります）</span></li>
             </ol>
             <button className="btn btn-quiet" onClick={openDevices}>登録した端末を見る</button>
@@ -134,7 +135,7 @@ export function Home() {
             chip = <span className="chip left">帰った</span>;
           }
           const meta = !r ? '未確認' : r.present ? (r.building ? `${r.building}にいます` : 'キャンパスにいます') : r.noDevice ? '端末が未登録のため分かりません' : 'いません';
-          return (
+          return jp(
             <div className="friend" key={f.userId}>
               <Avatar userId={f.userId} name={f.displayName} avatar={f.avatar} on={!!r?.present} />
               <div className="fbody">

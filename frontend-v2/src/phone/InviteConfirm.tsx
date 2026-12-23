@@ -5,13 +5,14 @@
 
 import { useApp } from '../app/AppContext';
 import { Avatar } from './ui';
+import { jp } from './jp';
 
 export function InviteConfirm() {
   const { view, invite, acceptInvite, dismissInvite } = useApp();
   if (view !== 'app' || !invite) return null;
   const { user, incoming } = invite;
 
-  return (
+  return jp(
     <>
       <div className="backdrop open" onClick={dismissInvite} />
       <div className="invite-card" role="alertdialog" aria-labelledby="inviteTitle" aria-describedby="inviteBody">

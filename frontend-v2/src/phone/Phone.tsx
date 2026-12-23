@@ -18,6 +18,7 @@ import { inAppBrowser } from '../app/browser';
 import { InAppNotice } from './InAppNotice';
 import { Settings } from './Settings';
 import { TotalPoints } from './TotalPoints';
+import { jp } from './jp';
 import { Icon } from './ui';
 
 function Clock() {
@@ -77,7 +78,7 @@ export function Phone() {
           </div>
           <div className="view">
             {view === 'loading' && <div className="center-note">読み込み中…</div>}
-            {view === 'login' && (
+            {view === 'login' && jp(
               <div className="content ob ob-welcome">
                 <div className="ob-hero"><div className="wordmark big">COK<span>O</span>YO</div><h2>フレンドがキャンパスにいるか、<br />ボタンひとつで分かる</h2></div>
                 <ul className="ob-list">

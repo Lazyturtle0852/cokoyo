@@ -4,6 +4,7 @@
 
 import { useState } from 'react';
 import { useApp } from '../app/AppContext';
+import { jp } from './jp';
 
 const KEY = 'cokoyo-news:2026-10-greet:v2';
 const readSeen = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
@@ -19,7 +20,7 @@ export function NewsCard() {
     try { localStorage.setItem(KEY, '1'); } catch { /* 保存できない環境 */ }
     setSeen(true);
   };
-  return (
+  return jp(
     <div className="card news-card" role="note">
       <p className="news-title">新しくできるようになったこと</p>
       <ul className="news-list">

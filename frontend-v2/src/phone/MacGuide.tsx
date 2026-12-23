@@ -13,6 +13,7 @@
 // keiomobile2 と eduroam は、同じ Wi-Fi ユーザー名・パスワードで、ネットワーク名が違うだけ。
 
 import type { ReactNode } from 'react';
+import { jp } from './jp';
 
 export type Os = 'ios' | 'android' | 'mac' | 'windows';
 
@@ -149,7 +150,7 @@ const CONNECT: Record<Os, { steps: ReactNode[]; page: string }> = {
 /** キャンパスのWiFiをまだ使っていない人向け：つなぐまで。つながったら「キャンパスにいる」へ */
 export function WifiSetup({ os, onDone }: { os: Os; onDone(): void }) {
   const c = CONNECT[os];
-  return (
+  return jp(
     <div className="wifi-setup">
       <p className="row-note">
         キャンパスのWiFiは、<b>慶應のアカウント（keio.jp）で無料</b>で使えます。
