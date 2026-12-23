@@ -5,7 +5,7 @@ import { disablePush } from '../app/push';
 import { config, useMockBackend } from '../config';
 import { AvatarPicker } from './AvatarPicker';
 import { Feedback } from './Feedback';
-import { MacGuide } from './MacGuide';
+import { deviceLabel, MacGuide } from './MacGuide';
 import { PushSetting } from './PushSetting';
 import { SlimeColorPicker } from './SlimeColorPicker';
 import { fullDate } from './ui';
@@ -13,12 +13,14 @@ import { fullDate } from './ui';
 const normalizeMac = (value: string) => value.trim().toLowerCase().replace(/-/g, ':');
 
 export function Settings() {
-  const { me, run, setMe, showToast, restart } = useApp();
+  const { me, run, setMe, setTab, showToast, restart, forgetCheck } = useApp();
+  // 端末が1台も無い人には、はじめから登録の欄を開いておく
+  const first = me?.macs.length === 0;
   const [editingName, setEditingName] = useState(false);
   const [name, setName] = useState('');
-  const [editingMacId, setEditingMacId] = useState<number | 'new' | null>(null);
+  const [editingMacId, setEditingMacId] = useState<number | 'new' | null>(first ? 'new' : null);
   const [mac, setMac] = useState('');
-  const [label, setLabel] = useState('');
+  const [label, setLabel] = useState(first ? deviceLabel('ios') : '');
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [armedLeave, setArmedLeave] = useState(false);
   if (!me) return null;
@@ -33,9 +35,14 @@ export function Settings() {
     const ok = await run('端末を保存', async () => {
       if (editingMacId === 'new') await api.addMac(value, label.trim());
       else if (typeof editingMacId === 'number') await api.editMac(editingMacId, { mac: value || undefined, label: label.trim() });
-      await refreshMe(); showToast('端末を保存しました');
+      await refreshMe();
+      // 前の確認は、この端末を見ていない。「キャンパス外です」のまま残さない
+      if (value) forgetCheck();
+      showToast(first ? '端末を登録しました' : '端末を保存しました');
     });
-    if (ok) { setEditingMacId(null); setMac(''); setLabel(''); }
+    if (!ok) return;
+    setEditingMacId(null); setMac(''); setLabel('');
+    if (first) setTab('home'); // 次にすること（在校確認）のボタンがある画面へ
   };
   const removeMac = async () => {
     if (deleteId === null) return;
@@ -82,9 +89,9 @@ export function Settings() {
       </div>)}
       {editingMacId !== null && <div className="mac-editor">
         <h4>{editingMacId === 'new' ? '端末を追加' : '端末を編集'}</h4>
-        <details className="manual">
+        <details className="manual" open={first}>
           <summary>MACアドレスの調べ方</summary>
-          <MacGuide />
+          <MacGuide onOs={(os) => { if (editingMacId === 'new') setLabel(deviceLabel(os)); }} />
         </details>
         <label className="field-label" htmlFor="macLabel">端末の名前</label>
         <input className="field" id="macLabel" maxLength={30} value={label} onChange={(e) => setLabel(e.target.value)} />

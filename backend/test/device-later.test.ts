@@ -25,6 +25,23 @@ describe("端末をあとから登録する", () => {
     expect(r.me.presence).toBe("present");
   });
 
+  it("登録前に確認していても、同じ日に登録すれば、在校・ポイント・フレンドからの見え方がすぐ切り替わる", async () => {
+    const h = createHarness();
+    const a = await join(h, "aoi");
+    const bob = await h.signUp("佐藤", MAC.bob);
+    await a.post("/v1/friends", bob.qr());
+    h.dtc.set(MAC.alice, present("iota"));
+    h.dtc.set(MAC.bob, present("iota"));
+    await a.post("/v1/checks"); // 登録前
+    await a.post("/v1/me/macs", { mac: MAC.alice, label: "iPhone" });
+
+    const r = await h.json<CheckResponse>(await a.post("/v1/checks"));
+    expect(r.me.presence).toBe("present");
+    expect(r.points.awarded.map((p) => p.kind)).toEqual(["base", "first"]);
+    const seen = (await h.json<CheckResponse>(await bob.post("/v1/checks"))).friends[0];
+    expect(seen).toEqual({ userId: a.me.userId, present: true });
+  });
+
   it("送ってきた MAC が正しくなければ、登録ごと断る", async () => {
     const h = createHarness();
     const user = h.repo.findOrCreateGoogleUser("sub-x", "x@keio.jp");

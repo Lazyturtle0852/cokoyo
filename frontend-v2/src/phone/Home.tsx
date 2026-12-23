@@ -42,7 +42,7 @@ export function Home() {
 
   const kick = lc ? `${when(lc.checkedAt)} に確認` : 'まだ確認していません';
   const title = noDevice ? 'まだ端末が未登録です' : !lc ? 'キャンパスにいる？' : unknown ? '在校を判定できません' : present ? 'キャンパスにいます' : 'キャンパス外です';
-  const sub = noDevice ? 'あなたが来ていても、フレンドには伝わりません' : !lc ? 'ボタンで、あなたとフレンドの様子を確認' : unknown ? '大学側の通信を確認できませんでした。もう一度お試しください' : present ? lc.me.building : 'キャンパスのWiFiにつながっていません';
+  const sub = noDevice ? 'あなたが来ていても、フレンドには伝わりません' : !lc ? 'ボタンで、あなたとフレンドの様子を確認' : unknown ? '大学側の通信を確認できませんでした。もう一度お試しください' : present ? lc.me.building : '登録した端末がWiFiで見つかりません';
   const minutes = lc ? Math.floor((now - new Date(lc.checkedAt).getTime()) / 60000) : 0;
   const stale = fresh && minutes * 60000 >= STALE_MS;
   const hint = noDevice
@@ -89,6 +89,18 @@ export function Home() {
         <button className={`btn btn-check ${noDevice ? 'btn-quiet' : 'btn-primary'}`} onClick={() => void check()} disabled={checking}>
           {checking ? '確認しています…' : noDevice ? 'フレンドの様子を見る' : <>ポイント獲得<span className="btn-sub">（在校確認）</span></>}
         </button>
+        {lc?.me.presence === 'absent' && !noDevice && (
+          <details className="manual">
+            <summary>キャンパスにいるのに出ないとき</summary>
+            <ol className="steps">
+              <li><span>スマホが <b>keiomobile2・eduroam・CNS</b> のどれかにつながっているか見る</span></li>
+              <li><span>つないですぐは出ません。<b>10分ほどたってから</b>もう一度押す</span></li>
+              <li><span>今つないでいるWiFiのMACアドレスが、登録したものと同じか見る（WiFiごとに違います）</span></li>
+              <li><span>iPhone は<b>プライベートWi-Fiアドレス</b>を「<b>固定</b>」にする（「ローテーション」だと番号が変わります）</span></li>
+            </ol>
+            <button className="btn btn-quiet" onClick={openDevices}>登録した端末を見る</button>
+          </details>
+        )}
         <p className={`btn-hint${stale && !noDevice ? ' stale' : ''}`}>{hint}</p>
       </div>
 

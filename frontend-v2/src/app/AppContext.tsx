@@ -57,6 +57,8 @@ interface AppActions {
   openMap(): void;
   closeMap(): void;
   setAddMode(mode: AddMode): void;
+  /** 確認の結果を捨てる。端末を登録・変更したら、前の結果はもう合わない */
+  forgetCheck(): void;
   showToast(message: string): void;
 
   /** バックエンドを呼ぶ操作を包む。失敗したらメッセージを出す。成功したら true */
@@ -402,6 +404,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try { await loadAll(); } catch { /* 次の操作で表示する */ }
   }, [loadAll, view]);
 
+  /** 確認の結果を捨てて「まだ確認していません」に戻す */
+  const forgetCheck = useCallback(() => {
+    removeLastCheck();
+    setLastCheck(null);
+    setPresenceDiff(null);
+    field.clear();
+    field.setRain(false);
+  }, [field]);
+
   // ---------------------------------------------------------------
   // 画面に戻ってきたら、裏で取り直す
   //
@@ -416,11 +427,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // 裏に回していたあいだに古くなった確認結果は捨てて、「まだ確認していません」に戻す
       const lc = lastCheckRef.current;
       if (lc && !isLive(lc) && !busy.current) {
-        removeLastCheck();
-        setLastCheck(null);
-        setPresenceDiff(null);
-        field.clear();
-        field.setRain(false);
+        forgetCheck();
       }
       const now = Date.now();
       if (now - last < 5000) return; // 戻るたびに何度も叩かない
@@ -433,7 +440,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       document.removeEventListener('visibilitychange', catchUp);
       window.removeEventListener('focus', catchUp);
     };
-  }, [view, loadAll, field]);
+  }, [view, loadAll, forgetCheck]);
 
   const restart = useCallback(async () => {
     timers.current.forEach(clearTimeout);
@@ -475,6 +482,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setAddMode: (mode) => setSheet((s) => ({ ...s, mode })),
     openMap: () => setMapOpen(true),
     closeMap: () => setMapOpen(false),
+    forgetCheck,
     showToast,
     run,
     check,
@@ -496,7 +504,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     restart,
     restartFromOnboarding: () => { void api.logout().finally(() => { setTabState('home'); goLogin(); }); },
   }), [view, initialDisplayName, error, tab, me, friends, points, lastCheck, presenceDiff, checking, sheet, mapOpen, displayTotal, toast, invite, greetings,
-    field, showToast, run, check, toggleHide, reloadFriends, acceptInvite, dismissInvite, answerGreeting, dismissGreeting, loadAll, refresh, restart, goLogin]);
+    field, forgetCheck, showToast, run, check, toggleHide, reloadFriends, acceptInvite, dismissInvite, answerGreeting, dismissGreeting, loadAll, refresh, restart, goLogin]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
