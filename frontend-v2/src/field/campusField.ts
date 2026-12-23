@@ -218,15 +218,70 @@ const snowman = (x: number, y: number, size: number) =>
   pix(SNOWMAN, { k: '#2E2A45', r: '#E5484D', w: '#FFFFFF', v: '#D6E4F2', o: '#F28A2E' }, x, y, size);
 const gift = (x: number, y: number, size: number, a: string, b: string) => pix(GIFT, { a, b }, x, y, size);
 
+/** トナカイ（左向き・12×9マス） */
+const REINDEER = [
+  '.a.a........',
+  '.aaa........',
+  '..bb........',
+  'rbbbb......w',
+  '.bbbbbbbbbb.',
+  '...cbbbbbb..',
+  '...bbbbbbb..',
+  '..b.b...b.b.',
+  '.b...b.b...b',
+];
+/** ソリに乗ったサンタ（左向き・15×12マス） */
+const SLEIGH = [
+  '......rrw......',
+  '.....rrrr......',
+  '.....wwww......',
+  '.....skss......',
+  '....wwwws..gg..',
+  '....rwwrr.gggg.',
+  'y..ssrrrrrgggg.',
+  '.y.dddddddddddd',
+  '.yddddddddddddd',
+  '..yddddddddddy.',
+  '...y.......y...',
+  'yyyyyyyyyyyyy..',
+];
+const DEER_FILL = { a: '#D9B48A', b: '#A9744A', c: '#C8925F', r: '#FF5A5A', w: '#FFFFFF' };
+/** 月へ向かって飛ぶサンタ。動きは styles.css の .xm-sleigh（右下から月へ、小さくなりながら飛ぶ） */
+const christmasSleigh = `<g class="xm-sleigh">
+  <path d="M12 6 H46" stroke="#FFE3A3" stroke-width=".7" fill="none"/>
+  ${pix(REINDEER, DEER_FILL, 0, 0, 1.15)}${pix(REINDEER, { ...DEER_FILL, r: '#3A2A1E' }, 16, 1, 1.15)}
+  ${pix(SLEIGH, { r: '#E5484D', w: '#FFFFFF', s: '#FFD9B8', k: '#2E2A45', g: '#B98A56', y: '#FFD15A', d: '#B5283A' }, 34, -4, 1.15)}
+  <g fill="#FFE9A8" shape-rendering="crispEdges"><rect x="55" y="6" width="1.6" height="1.6"/><rect x="61" y="9" width="1.2" height="1.2"/><rect x="66" y="5" width="1.4" height="1.4"/><rect x="73" y="8" width="1" height="1"/></g>
+</g>`;
+
+/** 夜の建物の色。昼の色を、月あかりの色に置きかえる */
+const NIGHT: Record<string, string> = {
+  '#F3F2EF': '#C6CEE6', '#D6D3CD': '#F7FAFF', '#A9B0B7': '#8089AD', '#E9E8E4': '#B4BEDB', '#D3D0CA': '#F7FAFF', '#F6F6F4': '#CDD5EB',
+  '#E3E2DE': '#AEB8D6', '#5F6C78': '#4A5684', '#E2DFD9': '#F7FAFF', '#CFCBC4': '#DDE5F5', '#B9C0C6': '#8E99BF', '#C9CDD1': '#A3AECF',
+  '#F4F3F0': '#C9D1E8', '#D9D6D0': '#9CA8CC',
+  '#86C666': '#C9D8EA', // 草は雪の影に
+};
+/** 窓あかり。ところどころ暗いまま残す */
+const WINDOWS = ['#6E7C89', '#687785', '#7B8894'];
+const nightScene = (svg: string) => {
+  let n = 0;
+  return svg.replace(/#[0-9A-F]{6}/g, (c) => {
+    if (WINDOWS.includes(c)) return n++ % 4 === 2 ? '#56628F' : n % 3 ? '#FFD98A' : '#FFC765';
+    return NIGHT[c] ?? c;
+  });
+};
+
 /** 夜空・月・星（建物のうしろに敷く） */
 const christmasSky = `
   <defs><linearGradient id="xm-sky" x1="0" x2="0" y1="0" y2="1">
     <stop offset="0" stop-color="#1B2550"/><stop offset=".6" stop-color="#3B4F8C"/><stop offset="1" stop-color="#8FA6D6"/>
   </linearGradient></defs>
   <rect x="0" y="0" width="${368}" height="130" fill="url(#xm-sky)"/>
-  ${pix(['.mmm.', 'mmmmm', 'mmmmm', 'mmmmm', '.mmm.'], { m: '#FFF3C9' }, 30, 8, 3.2)}
-  <g fill="#FFFFFF" shape-rendering="crispEdges">${[[66, 14], [92, 34], [118, 12], [146, 26], [160, 8], [246, 16], [262, 34], [330, 18], [350, 42], [12, 48], [104, 52]]
-    .map(([x, y], i) => `<rect class="xm-star" style="animation-delay:${(i % 4) * 0.7}s" x="${x}" y="${y}" width="2" height="2"/>`).join('')}</g>`;
+  <circle cx="50" cy="31" r="32" fill="#FFF3C9" opacity=".1"/><circle cx="50" cy="31" r="25" fill="#FFF3C9" opacity=".14"/>
+  ${pix(['...mmmmm...', '.mmmmmmmmm.', '.mmmnnmmmm.', 'mmmmnnmmmmm', 'mmmmmmmmmmm', 'mmmmmmmmnmm', 'mmnmmmmmmmm', 'mmmmmmmmmmm', '.mmmmnnmmm.', '.mmmmmmmmm.', '...mmmmm...'], { m: '#FFF3C9', n: '#F3DFA4' }, 33.5, 14.5, 3)}
+  <g fill="#FFFFFF" shape-rendering="crispEdges">${[[66, 14], [92, 34], [118, 12], [146, 26], [160, 8], [246, 16], [262, 34], [330, 18], [350, 42], [10, 60], [104, 52]]
+    .map(([x, y], i) => `<rect class="xm-star" style="animation-delay:${(i % 4) * 0.7}s" x="${x}" y="${y}" width="2" height="2"/>`).join('')}</g>
+  ${christmasSleigh}`;
 
 /** 電球のひも。たるませて、色を順番に替える */
 const BULBS = ['#FF6B6B', '#FFD15A', '#6EE7A0', '#7FD6F2'];
@@ -243,6 +298,7 @@ const christmasLights = `${lights(20, 90, 74, 5, 9)}${lights(104, 168, 70, 5, 8)
 
 /** 芝生の上のツリー・プレゼント・雪だるま（スライムが歩くまん中はあける） */
 const christmasLawn = `
+  <circle class="xm-glow" cx="336" cy="104" r="34" fill="#FFE9A8"/>
   ${pix(XMAS_TREE, TREE_FILL, 312, 76, 3.2)}
   ${gift(304, 133, 1.9, '#E5484D', '#FFE9A8')}${gift(347, 136, 1.7, '#3E7FD0', '#FFFFFF')}
   ${snowman(124, 112, 2)}${gift(232, 180, 1.8, '#2F8F57', '#FFD15A')}${gift(12, 136, 1.7, '#7C5CC4', '#FFE9A8')}`;
@@ -308,6 +364,7 @@ function drum(cx: number, r: number, top: number) {
 
 export const scene = (season: Season, event: FieldEvent | null = null) => `<svg class="scene" viewBox="0 0 ${VW} ${VH}" aria-hidden="true" focusable="false">
   ${event === 'halloween' ? halloweenSky : event === 'christmas' ? christmasSky : ''}
+  ${(event === 'christmas' ? nightScene : (v: string) => v)(`
   <!-- 右奥：円筒のうしろの箱 -->
   <rect x="232" y="68" width="112" height="48" fill="#E9E8E4"/>
   <rect x="232" y="68" width="112" height="3" fill="#D3D0CA"/>
@@ -328,15 +385,15 @@ export const scene = (season: Season, event: FieldEvent | null = null) => `<svg 
   ${drum(286, 30, 44)}
   ${tree(232, 104, 9, season)}
   <!-- 芝生（冬はうっすら雪をかぶる） -->
-  <ellipse cx="184" cy="156" rx="200" ry="50" fill="${season === 'winter' ? '#9FC79A' : '#7EBF5D'}"/>
-  <ellipse cx="184" cy="150" rx="198" ry="47" fill="${season === 'winter' ? '#D7E9D2' : '#99D476'}"/>
+  <ellipse cx="184" cy="156" rx="200" ry="50" fill="${event === 'christmas' ? '#B4C9E6' : season === 'winter' ? '#9FC79A' : '#7EBF5D'}"/>
+  <ellipse cx="184" cy="150" rx="198" ry="47" fill="${event === 'christmas' ? '#EDF4FC' : season === 'winter' ? '#D7E9D2' : '#99D476'}"/>
   <g stroke="#86C666" stroke-width="2" stroke-linecap="round" fill="none">
     <path d="M150 128 l2 -5 l2 5"/><path d="M262 172 l2 -5 l2 5"/><path d="M318 140 l2 -5 l2 5"/><path d="M196 186 l2 -5 l2 5"/>
-  </g>
+  </g>`)}
   ${event === 'halloween' ? halloweenLawn : event === 'christmas' ? christmasLights + christmasLawn : ''}
   <!-- 鴨池 -->
-  <ellipse cx="70" cy="167" rx="48" ry="14" fill="#62B2D8"/>
-  <ellipse cx="70" cy="165" rx="45" ry="11.5" fill="#8BCEEB"/>
+  <ellipse cx="70" cy="167" rx="48" ry="14" fill="${event === 'christmas' ? '#8FB9DC' : '#62B2D8'}"/>
+  <ellipse cx="70" cy="165" rx="45" ry="11.5" fill="${event === 'christmas' ? '#D3EBF8' : '#8BCEEB'}"/>
   <path d="M46 165 q6 -2.5 12 0 M76 170 q5 -2 10 0" stroke="#fff" stroke-opacity=".7" stroke-width="1.5" fill="none" stroke-linecap="round"/>
   <g transform="translate(88 160)">
     <ellipse cx="0" cy="0" rx="5.5" ry="3.2" fill="#8C6A4B"/>
