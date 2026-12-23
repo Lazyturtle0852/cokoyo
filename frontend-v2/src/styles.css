@@ -888,3 +888,5 @@ table.admin-users .rel { margin-right: 4px; }
   background: radial-gradient(circle at 9px 3px, #E5484D 0 2.6px, transparent 3px), radial-gradient(circle at 27px 3px, #FFC83D 0 2.6px, transparent 3px),
     radial-gradient(circle at 45px 3px, #2F8F57 0 2.6px, transparent 3px), radial-gradient(circle at 63px 3px, #5BB8E0 0 2.6px, transparent 3px);
   background-size: 72px 7px; }
+/* 「承認」などの小さいボタンは、隣の「ブロックする」の赤と紛れないように緑にする */
+.xmas .mini-btn.primary { background: #2B7A4B; border-color: #2B7A4B; color: #fff; }

@@ -62,10 +62,12 @@ function AppScreens() {
 
 export function Phone() {
   const { view, error, screenRef, toast, restart, mapOpen } = useApp();
+  // フィールドと同じく、開いたときに決める（日をまたいでも片方だけ戻らないように）
+  const [xmas] = useState(() => christmasDay() !== null);
   return (
     <div className="device-col">
       <div className="device">
-        <div className={`screen${christmasDay() ? ' xmas' : ''}`} ref={screenRef}>
+        <div className={`screen${xmas ? ' xmas' : ''}`} ref={screenRef}>
           <div className="statusbar">
             <Clock />
             <span className="icons" aria-hidden="true">
