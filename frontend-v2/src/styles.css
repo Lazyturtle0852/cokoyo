@@ -863,3 +863,48 @@ table.admin-users .rel { margin-right: 4px; }
 @keyframes hw-fall { to { transform: translate(var(--x), 105vh) rotate(var(--r)); } }
 @keyframes hw-fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .hw-confetti { display: none; } .hw-card, .hw-cracker { animation: none; } }
+
+/* クリスマス（12/24・25）。フィールドの飾りは src/field/campusField.ts、あいさつは src/phone/ChristmasPop.tsx。
+   あいさつの枠と動きは、ハロウィンの .hw-* をそのまま使う */
+.christmas .slime .self-mark { top: -36px; } /* 帽子・角の上に出す */
+.xm-star { animation: xm-twinkle 2.8s ease-in-out infinite; }
+.xm-bulb { animation: xm-twinkle 1.6s ease-in-out infinite; }
+@keyframes xm-twinkle { 50% { opacity: .35; } }
+.snow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.snow i { position: absolute; top: -8px; left: var(--x); width: var(--w); height: var(--w); background: #fff; opacity: .9;
+  animation: xm-snow var(--s) linear var(--d) infinite; will-change: transform; }
+@keyframes xm-snow { 50% { transform: translate3d(9px, 130px, 0); } 100% { transform: translate3d(0, 270px, 0); } }
+/* 月へ向かって飛ぶサンタ。1周18秒のうち、最後の少しは休む */
+.xm-sleigh { transform-origin: 0 0; animation: xm-fly 18s linear infinite; }
+@keyframes xm-fly {
+  0% { transform: translate(385px, 40px) rotate(7deg) scale(1.15); opacity: 1; }
+  45% { transform: translate(205px, 14px) rotate(4deg) scale(1.05); }
+  72% { transform: translate(86px, 20px) rotate(-2deg) scale(.75); }
+  86% { transform: translate(44px, 29px) rotate(-3deg) scale(.22); opacity: 1; }
+  88%, 100% { transform: translate(44px, 30px) scale(.12); opacity: 0; }
+}
+.xm-glow { opacity: .16; animation: xm-glow 3.2s ease-in-out infinite; }
+@keyframes xm-glow { 50% { opacity: .3; } }
+/* ロゴの O にサンタの帽子 */
+.xmas .wordmark span { position: relative; }
+.xmas .wordmark span::before { content: ''; position: absolute; left: -3px; top: -5px; width: 17px; height: 11px; transform: rotate(-14deg);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 11' shape-rendering='crispEdges'%3E%3Cpath fill='%23E5484D' d='M6 1h5v1h2v2h1v3H4V4h1V2h1z'/%3E%3Cpath fill='%23fff' stroke='%23D9DEE6' stroke-width='.4' d='M2 7h14v3H2zM1 2h4v3H1z'/%3E%3C/svg%3E") no-repeat center / contain; }
+.xm-pop { background: rgba(27,37,80,.4); }
+.xm-pop .hw-card p { color: #C8343A; }
+.xm-pop .hw-card small { color: #2B7A4B; }
+.xm-pop .hw-confetti i { width: 7px; height: 7px; border-radius: 1px; background: #fff; }
+.xm-slime { display: block; width: 56px; margin: 26px auto 0; }
+.xm-slime .eyes-closed { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .xm-star, .xm-bulb, .xm-glow { animation: none; } .snow { display: none; }
+  .xm-sleigh { animation: none; transform: translate(104px, 18px) scale(.95); } /* 止まった絵として見せる */
+}
+/* 画面全体：主役の色を赤に、ベストの色はそのまま。タブの上に電飾を1本 */
+.screen.xmas { --brand: #C8343A; --brand-dark: #A3262C; --brand-tint: #FDF0F0; }
+.xmas .tabs { position: relative; border-top-color: #2F8F57; }
+.xmas .tabs::before { content: ''; position: absolute; left: 0; right: 0; top: -1px; height: 7px; pointer-events: none;
+  background: radial-gradient(circle at 9px 3px, #E5484D 0 2.6px, transparent 3px), radial-gradient(circle at 27px 3px, #FFC83D 0 2.6px, transparent 3px),
+    radial-gradient(circle at 45px 3px, #2F8F57 0 2.6px, transparent 3px), radial-gradient(circle at 63px 3px, #5BB8E0 0 2.6px, transparent 3px);
+  background-size: 72px 7px; }
+/* 「承認」などの小さいボタンは、隣の「ブロックする」の赤と紛れないように緑にする */
+.xmas .mini-btn.primary { background: #2B7A4B; border-color: #2B7A4B; color: #fff; }
