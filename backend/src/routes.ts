@@ -636,7 +636,8 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
 
       const entry = { ...toRef(other), requestId: row.request_id ?? "", createdAt: row.created_at };
       if (row.requested_by === me.id) response.requests.outgoing.push(entry);
-      else response.requests.incoming.push(entry);
+      // ブロックしている相手からの申請は、解除するまで出さない
+      else if (!blockedIds.has(other.id)) response.requests.incoming.push(entry);
     }
 
     return c.json(response);
@@ -719,8 +720,8 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
     const existing = repo.getFriendship(me.id, other.id);
     if (existing?.status === "friends") fail(409, "already_friends", "すでにフレンドです");
 
-    // 相手にブロックされている場合は、それが分からないよう、
-    // ふつうの申請と同じ 202 を返して申請は届けない。
+    // 相手にブロックされている場合も、それが分からないよう、ふつうの申請と同じに残す
+    // （こちらの「承認待ち」に出て、取り消しもできる）。相手には、ブロックを解除するまで出さない。
     const blockedByThem = repo.isBlocking(other.id, me.id);
     const friends = (): Response => {
       const response: AddFriendResponse = { status: "friends", user: toRef(other) };
@@ -735,9 +736,14 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
         repo.acceptRequest(existing);
         return friends();
       }
+      // ブロックする前に相手が出した申請が残っていたら、こちらからの申請に置き換える
+      const mine = existing.requested_by === me.id ? existing : repo.transaction(() => {
+        repo.deleteFriendship(existing);
+        return repo.createRequest(me.id, other.id);
+      });
       const response: AddFriendResponse = {
         status: "requested",
-        requestId: existing.request_id ?? "",
+        requestId: mine.request_id ?? "",
         user: toRef(other),
       };
       return c.json(response, 202);
@@ -748,9 +754,7 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
       return friends();
     }
 
-    const requestId = blockedByThem
-      ? `fr_${"0".repeat(16)}`
-      : (repo.createRequest(me.id, other.id).request_id ?? "");
+    const requestId = repo.createRequest(me.id, other.id).request_id ?? "";
     const response: AddFriendResponse = { status: "requested", requestId, user: toRef(other) };
     return c.json(response, 202);
   });
@@ -767,6 +771,9 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
     }
     // 申請した後でこちらをブロックした相手とは、フレンドにしない。取り消された申請と同じに見せる。
     if (repo.isBlocking(other.id, me.id)) fail(404, "request_not_found", "この申請は見つかりません");
+    if (repo.isBlocking(me.id, other.id)) {
+      fail(409, "blocked_by_you", "ブロック中の相手です。先にブロックを解除してください");
+    }
     repo.acceptRequest(row);
     return c.json({ status: "friends", user: toRef(other) });
   });
@@ -888,8 +895,10 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
     }
     const last = repo.lastGreeting(me.id, other.id);
     const recent = last !== null && Date.now() - new Date(last).getTime() < GREET.QUIET_MS;
-    if (!recent && !repo.isBlocking(other.id, me.id)) {
-      repo.saveGreeting(me.id, other.id);
+    const blockedByThem = repo.isBlocking(other.id, me.id);
+    // ブロックされていても時刻は残す。残さないと、送り直したときの返事（already）が変わって分かってしまう。
+    if (!recent) repo.saveGreeting(me.id, other.id, !blockedByThem);
+    if (!recent && !blockedByThem) {
       insights.count("greet");
       void push.send(other.id, {
         title: "YO！されました",
