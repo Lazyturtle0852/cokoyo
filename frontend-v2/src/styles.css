@@ -460,7 +460,7 @@ body.plain .sheet { border-radius: 28px 28px 0 0; padding-bottom: max(22px, env(
 
 .toast { position: absolute; left: 50%; bottom: 100px; transform: translate(-50%, 14px); background: var(--ink); color: #fff;
          font-size: 13.5px; font-weight: 600; padding: 11px 20px; border-radius: 999px; opacity: 0; pointer-events: none;
-         box-shadow: 0 8px 28px rgba(28,25,23,.28); max-width: calc(100% - 40px); text-align: center; z-index: 7; }
+         box-shadow: 0 8px 28px rgba(28,25,23,.28); width: max-content; max-width: calc(100% - 40px); text-align: center; z-index: 7; }
 .toast.show { animation: rise 2.6s ease forwards; }
 @keyframes rise { 0% { opacity: 0; transform: translate(-50%, 14px); } 12%, 82% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -8px); } }
 @media (prefers-reduced-motion: reduce) { .toast.show { animation: none; opacity: 1; transform: translate(-50%, 0); } .sheet, .backdrop { transition: none; } }
@@ -539,35 +539,32 @@ body.plain .map-screen { border-radius: 0; }
 .map-stage { position: relative; margin-bottom: 14px; }
 .map-svg { display: block; width: 100%; height: auto; border-radius: 22px; }
 .map-bld { cursor: pointer; }
-.map-bld rect { transition: fill .2s ease; }
+.map-hit { fill: transparent; stroke: transparent; stroke-width: 8; stroke-linejoin: round; }
+/* 名前の札。字の大きさはどの場所も同じ（campusMap.ts の TAG_FONT） */
+.map-names { position: absolute; inset: 0; pointer-events: none; }
+.map-name { cursor: pointer; pointer-events: auto; }
+.map-name rect { fill: rgba(255,255,255,.92); transition: fill .2s ease; }
+.map-name text { fill: var(--ink-2); }
+.map-name.live rect { fill: var(--brand); }
+.map-name.on rect { fill: var(--ink); }
+.map-name.live text, .map-name.on text { fill: #fff; }
+/* 人の点。1人1つ、その人のスライムの色。自分だけ濃いふち */
+.map-name circle { stroke: #fff; stroke-width: 1.6; }
+.map-name circle.self { stroke: var(--ink); stroke-width: 2; }
+.map-name text.map-more { fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: 3; stroke-linejoin: round; }
+.map-pond { fill: #fff; font-weight: 700; }
+.map-credit { fill: rgba(28,25,23,.8); paint-order: stroke; stroke: rgba(255,255,255,.75); stroke-width: 2.5; stroke-linejoin: round; }
 .map-bld:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
-/* 建物の上のスライム。SVGの座標を％にして重ねている */
-.map-pins { position: absolute; inset: 0; pointer-events: none; }
-/* 建物の真上に、下端をそろえて横並び。3人までは重ねて見せる */
-.map-pin { position: absolute; transform: translate(-50%, -100%); padding: 0 0 3px; border: none; background: none;
-  cursor: pointer; pointer-events: auto; line-height: 0; display: flex; align-items: flex-end;
-  animation: map-land .34s cubic-bezier(.2,1.4,.5,1) both; }
-.map-pin.on { animation: none; }
-.map-pin:active { transform: translate(-50%, -100%) scale(.92); }
-.map-slime { display: block; filter: drop-shadow(0 2px 2px rgba(28,25,23,.3)); }
-.map-slime + .map-slime { margin-left: -5px; }
-.map-slime svg { display: block; width: 26px; height: auto; }
-.map-slime.self { animation: markbob 1.1s ease-in-out infinite; }
-.map-more { align-self: flex-start; margin-left: -4px; font-size: 9.5px; font-weight: 700; line-height: 1;
-  color: #fff; background: var(--ink); padding: 2px 4px; border-radius: 999px; }
-@keyframes map-land { from { opacity: 0; transform: translate(-50%, -150%); } to { opacity: 1; transform: translate(-50%, -100%); } }
-
 .map-card-head { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line-soft); margin-bottom: 4px; }
-.map-glyph { width: 42px; height: 42px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
-  border-radius: 14px; background: var(--brand-tint); color: var(--brand); font-size: 20px; font-weight: 800; }
+.map-thumb { width: 52px; height: 52px; flex-shrink: 0; border-radius: 14px; overflow: hidden; }
+.map-thumb-none { display: flex; align-items: center; justify-content: center; background: var(--brand-tint); color: var(--brand); }
 .map-card-name { font-size: 16px; font-weight: 700; }
 .map-card-sub { font-size: 12px; color: var(--muted); }
 .map-empty p { font-size: 13px; color: var(--ink-2); line-height: 1.7; margin: 0 0 14px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .map-screen, .map-pin { animation: none; }
-  .map-slime.self { animation: none; }
+  .map-screen { animation: none; }
 }
 
 .tap-hint { margin-top: 8px; }

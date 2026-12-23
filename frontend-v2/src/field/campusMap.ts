@@ -1,143 +1,162 @@
 // 地図のかたち（ホーム上部の図をタップすると出てくる画面で使う）
 //
-// 建物・鴨池・外周道路（メビウスリング）・歩道の形は OpenStreetMap から起こした
-// （campusMapData.ts）。DTC の GET /areas の代表点とも数メートルの差で一致している。
+// 下地は、キャンパスを南の空から見下ろした3Dの絵（campusMapImages/base.webp）。
+// 人がいる建物には、同じ絵をオレンジで描いたもの（campusMapImages/<buildingKey>.webp）をぴったり重ねる。
+// 絵は tools/campus-map/ で、OpenStreetMap から起こした形（campusMapData.ts）をもとに描いた。
 //
 // ブラウザからは DTC も OSM も呼ばない。DTC に触れてよいのはバックエンドだけ、という
 // 決めごと（docs/v1-poc.html の「MACの壁」）を崩さないため、ここは焼き込んだ写し。
 
 import type { BuildingKey } from '../api/types';
 import { BUILDING_LABELS } from '../api/types';
-import { BETA_SHAPES, BUILDING_SHAPES, GROUND_SHAPES, OTHER_SHAPES, PARKING_SHAPES, POND_SHAPE, RING_ROAD, WALKS } from './campusMapData';
+import { BUILDING_SHAPES } from './campusMapData';
+import baseImage from './campusMapImages/base.webp';
 
 type Pt = readonly [number, number];
 
-/** 図に入れる範囲（メートル）。北の体育施設から南のΖ館、東のβヴィレッジまで。 */
-const BOUNDS = { west: -30, east: 428, south: -122, north: 396 };
+/** 絵を描いたときの範囲（メートル）と傾き。tools/campus-map/view.json と同じ値にする */
+const VIEW = { west: -30, midNorth: 144, tilt: (50 * Math.PI) / 180 };
 
-export const MAP_W = BOUNDS.east - BOUNDS.west;
-export const MAP_H = BOUNDS.north - BOUNDS.south;
+export const MAP_W = 458;
+export const MAP_H = 406;
+export const MAP_IMAGE = baseImage;
 
-/** メートル（東向きが正）→ viewBox の x */
-const X = (m: number) => m - BOUNDS.west;
-/** メートル（北向きが正）→ viewBox の y */
-const Y = (m: number) => BOUNDS.north - m;
+/** メートル（東向きが正）→ 図の x */
+const X = (m: number) => m - VIEW.west;
+/** メートル（北向きが正・地面からの高さ）→ 図の y。斜めから見ているので、南北は縮み、高いところは上へずれる */
+const Y = (m: number, height = 0) => MAP_H / 2 - (m - VIEW.midNorth) * Math.sin(VIEW.tilt) - height * Math.cos(VIEW.tilt);
 
-const pts = (p: readonly Pt[]) => p.map(([x, y]) => `${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join(' ');
+const pts = (p: readonly Pt[], height: number) => p.map(([x, y]) => `${X(x).toFixed(1)},${Y(y, height).toFixed(1)}`).join(' ');
+
+/** オレンジの建物の絵 */
+const LIT = import.meta.glob<string>('./campusMapImages/*.webp', { eager: true, import: 'default' });
+
+/** オレンジの絵を重ねる位置 [x, y, 幅, 高さ]。tools/campus-map/cut.py が出す表の写し */
+const BOXES: Partial<Record<BuildingKey, readonly [number, number, number, number]>> = {
+  alpha: [234.33, 174.67, 45.0, 56.0],
+  beta: [328.0, 52.0, 116.0, 56.67],
+  delta: [17.0, 181.33, 24.67, 76.0],
+  epsilon: [81.33, 216.0, 64.0, 38.67],
+  eta: [220.33, 18.33, 84.67, 102.67],
+  gamma: [136.67, 28.33, 63.33, 44.33],
+  guest: [402.33, 271.67, 41.67, 31.0],
+  iota: [89.67, 187.0, 63.0, 38.33],
+  kappa: [73.67, 244.67, 63.67, 38.67],
+  lambda: [124.33, 129.67, 60.67, 37.33],
+  lounge: [183.0, 265.0, 35.0, 20.33],
+  mu: [173.67, 181.0, 49.0, 74.0],
+  nu: [326.0, 300.0, 45.0, 63.67],
+  omega: [224.67, 228.67, 36.67, 54.33],
+  omicron: [97.67, 158.0, 63.0, 38.67],
+  sigma: [69.0, 284.0, 36.67, 48.33],
+  tau: [33.0, 113.33, 37.67, 48.33],
+  theta: [190.0, 141.67, 55.33, 39.33],
+  zeta: [322.33, 361.33, 35.0, 37.67],
+};
+
+/** 札に出す字。無ければ名前から「館」を外したもの（κ館 → κ） */
+const TAGS: Partial<Record<BuildingKey, string>> = {
+  mu: 'Μ', lounge: 'サブウェイ', gamma: '体育館', nmc: '看護医療学部 ↗',
+};
+
+/** 絵に建物が無い場所の、札の位置 */
+const PLACES: Partial<Record<BuildingKey, Pt>> = {
+  nmc: [400, 26],
+  'pe-buildings': [X(20), Y(350)],
+};
+
+/** 札の位置を建物のまんなかからずらす（となりの札と重なるもの） */
+const SHIFT: Partial<Record<BuildingKey, Pt>> = { omega: [0, -8], lounge: [-2, 3], mu: [13, -25] };
+
+/** 人の点を札のどちら側に並べるか。書いていなければ下。となりの札が近い館は横 */
+const DOT_SIDE: Partial<Record<BuildingKey, 'left' | 'right'>> = {
+  kappa: 'right', epsilon: 'right', iota: 'right', omicron: 'right', lambda: 'right', omega: 'right', zeta: 'right',
+};
+
+/** 札の字の大きさ。どの場所も同じ */
+export const TAG_FONT = 13;
+export const TAG_H = 18;
 
 export interface MapBuilding {
   key: BuildingKey;
-  /** 図の中に大きく出す字 */
-  glyph: string;
-  /** 読み上げと吹き出しに使う名前。BUILDING_LABELS と同じ。 */
+  /** 札に出す字 */
+  tag: string;
+  /** 読み上げとカードに使う名前。BUILDING_LABELS と同じ */
   label: string;
-  /** <polygon points> にそのまま入れる */
-  points: string;
-  /** 字を置く位置（viewBox） */
+  /** 押せる範囲（<polygon points>）。絵に無い場所は札だけが押せる */
+  points?: string;
+  /** 人がいるときに重ねる絵 */
+  lit?: { href: string; x: number; y: number; w: number; h: number };
+  /** 札のまんなか */
   cx: number;
   cy: number;
-  /** 外形の上端（viewBox）。スライムを立たせる */
-  top: number;
-  /** 字の大きさ */
-  size: number;
-  /** 建物ではなく、体育施設やラウンジのようなところ */
-  soft?: boolean;
-  /** βヴィレッジのような、小屋が寄り集まった区画。点線で囲み、名前は上の端に出す */
-  area?: boolean;
+  /** 札の幅 */
+  tagW: number;
+  /** 人の点を並べる側 */
+  side: 'bottom' | 'left' | 'right';
+  /** 人がいるときだけ出す（大学のWi-Fiの記録が一度も無い場所） */
+  onlyLive?: boolean;
 }
 
-/** 面積で重みをつけた重心。2棟が渡り廊下でつながった形でも、まんなかに来る。 */
-function centroid(p: readonly Pt[]) {
-  let a = 0, cx = 0, cy = 0;
-  for (let i = 0; i < p.length; i++) {
-    const [x0, y0] = p[i];
-    const [x1, y1] = p[(i + 1) % p.length];
-    const k = x0 * y1 - x1 * y0;
-    a += k; cx += (x0 + x1) * k; cy += (y0 + y1) * k;
-  }
-  return a ? { x: cx / (3 * a), y: cy / (3 * a) } : { x: p[0][0], y: p[0][1] };
-}
-
-/**
- * 図の中に出す字。無ければ名前から「館」を外したもの（κ館 → κ）。
- * 大文字・小文字は大学の公式のキャンパスマップに合わせてある（BUILDING_LABELS）。
- */
-const GLYPH: Partial<Record<BuildingKey, string>> = { 'pe-buildings': '体育施設', mu: 'Μ', lounge: 'サブウェイ' };
-/** 建物というより区画。字を大きくしない */
-const SOFT: BuildingKey[] = ['pe-buildings'];
-/** 小屋が寄り集まった区画 */
-const AREAS: BuildingKey[] = ['beta', 'eta', 'nu'];
-
-/** 奥にあるものが先。あとのものが上に重なる。区画はいちばん奥。 */
+/** 奥（北）から手前（南）へ。あとのものが上に重なる */
 const ORDER: BuildingKey[] = [
-  'beta', 'eta', 'nu',
-  'pe-buildings', 'gamma', 'tau', 'lambda', 'theta', 'omicron', 'iota', 'delta', 'alpha',
-  'mu', 'epsilon', 'kappa', 'omega', 'sigma', 'lounge', 'zeta',
+  'nmc', 'pe-buildings', 'eta', 'gamma', 'beta', 'tau', 'lambda', 'theta', 'omicron', 'iota', 'delta', 'alpha',
+  'mu', 'epsilon', 'omega', 'kappa', 'lounge', 'sigma', 'guest', 'nu', 'zeta',
 ];
 
+const shapes: Partial<Record<BuildingKey, readonly Pt[]>> = BUILDING_SHAPES;
+
 export const MAP_BUILDINGS: MapBuilding[] = ORDER.map((key) => {
-  const shape = BUILDING_SHAPES[key] as readonly Pt[];
-  const c = centroid(shape);
-  const xs = shape.map((p) => p[0]);
-  const ys = shape.map((p) => p[1]);
-  const w = Math.max(...xs) - Math.min(...xs);
-  const h = Math.max(...ys) - Math.min(...ys);
   const label = BUILDING_LABELS[key];
-  const glyph = GLYPH[key] ?? label.replace('館', '');
-  if (AREAS.includes(key)) {
-    // 区画の名前は上の端の内がわに出す（まんなかには小屋がある）
-    return {
-      key, glyph, label, area: true,
-      points: pts(shape),
-      cx: X(c.x),
-      cy: Y(Math.max(...ys)) + 10,
-      top: Y(Math.max(...ys)),
-      size: Math.min(11, (w * 0.9) / glyph.length),
-    };
-  }
+  const tag = TAGS[key] ?? label.replace('館', '');
+  // かな・漢字は字の大きさと同じ幅、ギリシャ文字と矢印はその6〜7割
+  const textW = [...tag].reduce((w, c) => w + (c === ' ' ? 0.3 : /[\u3040-\u9fff]/.test(c) ? 1 : 0.7) * TAG_FONT, 0);
+  const tagW = Math.max(TAG_H, textW + 11);
+  const box = BOXES[key];
+  const [px, py] = PLACES[key] ?? (box ? [box[0] + box[2] / 2, box[1] + box[3] / 2] : [0, 0]);
+  const [dx, dy] = SHIFT[key] ?? [0, 0];
+  const href = LIT[`./campusMapImages/${key}.webp`];
+  const shape = shapes[key];
+  const cx = Math.min(MAP_W - tagW / 2 - 4, Math.max(tagW / 2 + 4, px + dx));
+  const cy = py + dy;
   return {
-    key, glyph, label,
-    points: pts(shape),
-    cx: X(c.x),
-    cy: Y(c.y),
-    top: Y(Math.max(...ys)),
-    size: glyph.length === 1 ? Math.min(20, Math.max(13, Math.min(w, h) * 0.6)) : Math.max(8, Math.min(12, (w * 0.86) / glyph.length)),
-    ...(SOFT.includes(key) ? { soft: true } : {}),
+    key, tag, label, tagW, cx, cy,
+    side: DOT_SIDE[key] ?? 'bottom',
+    ...(box && shape ? { points: pts(shape, 5) } : {}),
+    ...(box && href ? { lit: { href, x: box[0], y: box[1], w: box[2], h: box[3] } } : {}),
+    ...(key === 'pe-buildings' ? { onlyLive: true } : {}),
   };
 });
 
-// ---------------------------------------------------------------
-// 背景：緑・外周道路・歩道・鴨池・ほかの建物
-// ---------------------------------------------------------------
+/** 人の点の大きさと間隔 */
+export const DOT_R = 4.2;
+const DOT_STEP = 11;
+const DOT_COLS = 5;
+/** Μは、西どなりのι館の点に当たらないよう幅を詰める */
+const DOT_COLS_OF: Partial<Record<BuildingKey, number>> = { mu: 4 };
+/** 点で出すのは10人まで（ふつうは5つずつ2段）。それより多い分は「+3」のように出す */
+const DOT_MAX = 10;
 
-const ringPath = `M${pts(RING_ROAD).replace(/ /g, ' L')} Z`;
-const pond = centroid(POND_SHAPE);
+/** 札のそばに並べる、人の点の位置 */
+export function dotsOf(b: MapBuilding, count: number): { dots: Pt[]; more?: { x: number; y: number; n: number } } {
+  const n = Math.min(count, DOT_MAX);
+  const cols = DOT_COLS_OF[b.key] ?? DOT_COLS;
+  const rows = Math.ceil(n / cols);
+  const width = Math.min(n, cols) * DOT_STEP;
+  const left = b.side === 'left' ? b.cx - b.tagW / 2 - 2 - width : b.side === 'right' ? b.cx + b.tagW / 2 + 2 : b.cx - width / 2;
+  const top = b.side === 'bottom' ? b.cy + TAG_H / 2 + 1.5 : b.cy - (rows * DOT_STEP) / 2;
+  const dots = Array.from({ length: n }, (_, i): Pt => [
+    left + ((i % cols) + 0.5) * DOT_STEP,
+    top + (Math.floor(i / cols) + 0.5) * DOT_STEP,
+  ]);
+  return count > n ? { dots, more: { x: left + width + 2, y: top + (rows * DOT_STEP) / 2, n: count - n } } : { dots };
+}
 
-export const MAP_SCENE = `<g aria-hidden="true">
-  <clipPath id="map-clip"><rect x="0" y="0" width="${MAP_W}" height="${MAP_H}" rx="22"/></clipPath>
-  <g clip-path="url(#map-clip)">
-    <rect x="0" y="0" width="${MAP_W}" height="${MAP_H}" fill="#E4EEDA"/>
-    <!-- 外周道路の内がわ -->
-    <path d="${ringPath}" fill="#F1EEE8"/>
-    <!-- 鴨池のまわりの芝生 -->
-    <ellipse cx="${X(pond.x)}" cy="${Y(pond.y + 6)}" rx="92" ry="44" fill="#D8EBC8"/>
-    <!-- 駐車場 -->
-    ${PARKING_SHAPES.map((p) => `<polygon points="${pts(p)}" fill="#E6E2DC"/>`).join('')}
-    <!-- 歩道 -->
-    ${WALKS.map((w) => `<polyline points="${pts(w)}" fill="none" stroke="#E2D9CE" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}
-    <!-- 外周道路（メビウスリング） -->
-    <path d="${ringPath}" fill="none" stroke="#D5CDC2" stroke-width="10" stroke-linejoin="round"/>
-    <path d="${ringPath}" fill="none" stroke="#F7F4EF" stroke-width="6" stroke-linejoin="round"/>
-    <!-- 鴨池 -->
-    <polygon points="${pts(POND_SHAPE)}" fill="#57ABD4" transform="translate(0 1.5)"/>
-    <polygon points="${pts(POND_SHAPE)}" fill="#8BCEEB"/>
-    <!-- グラウンド -->
-    ${GROUND_SHAPES.map((g) => `<polygon points="${pts(g.pts)}" fill="#D3E8C3"/>`).join('')}
-    <!-- DTC にない建物 -->
-    ${OTHER_SHAPES.map((p) => `<polygon points="${pts(p)}" fill="#E1DBD3"/>`).join('')}
-    <!-- βヴィレッジ（SBC）の小屋。囲みと名前は MAP_BUILDINGS の区画（beta）で描く -->
-    ${BETA_SHAPES.map((b) => `<polygon points="${pts(b.pts)}" fill="#D8CFC2"/>`).join('')}
-  </g>
-  <text x="${X(pond.x)}" y="${Y(pond.y) + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="#2E7FA6">鴨池</text>
-  <text x="${MAP_W - 10}" y="${MAP_H - 8}" text-anchor="end" font-size="7" fill="#A29A91">© OpenStreetMap contributors</text>
-</g>`;
+/** カードの小さな絵に写す範囲（正方形の viewBox）。絵に無い場所は undefined */
+export function thumbBox(b: MapBuilding): string | undefined {
+  if (!b.lit) return undefined;
+  const s = Math.max(b.lit.w, b.lit.h) + 10;
+  const x = Math.min(MAP_W - s, Math.max(0, b.lit.x + b.lit.w / 2 - s / 2));
+  const y = Math.min(MAP_H - s, Math.max(0, b.lit.y + b.lit.h / 2 - s / 2));
+  return `${x} ${y} ${s} ${s}`;
+}

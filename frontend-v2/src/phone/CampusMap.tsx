@@ -12,8 +12,8 @@
 
 import { useState } from 'react';
 import { useApp } from '../app/AppContext';
-import { colorOf, eventOf, selfColor, shade, slimeSvg } from '../field/campusField';
-import { MAP_BUILDINGS, MAP_H, MAP_SCENE, MAP_W, type MapBuilding } from '../field/campusMap';
+import { colorOf, selfColor, shade } from '../field/campusField';
+import { DOT_R, dotsOf, MAP_BUILDINGS, MAP_H, MAP_IMAGE, MAP_W, TAG_FONT, TAG_H, thumbBox, type MapBuilding } from '../field/campusMap';
 import { Avatar, Icon, when } from './ui';
 
 const SELF_ID = '__self';
@@ -87,7 +87,8 @@ export function CampusMap() {
             role="img"
             aria-label="キャンパスの地図。建物をタップすると、そこにいる人が出ます"
           >
-            <g dangerouslySetInnerHTML={{ __html: MAP_SCENE }} />
+            <image href={MAP_IMAGE} width={MAP_W} height={MAP_H} />
+            <text className="map-pond" x={208} y={331} textAnchor="middle" fontSize={TAG_FONT} aria-hidden="true">鴨池</text>
             {MAP_BUILDINGS.map((b) => (
               <Building
                 key={b.key}
@@ -97,40 +98,26 @@ export function CampusMap() {
                 onPick={() => setPicked((p) => (p === b.key ? null : b.key))}
               />
             ))}
+            <text className="map-credit" x={MAP_W - 8} y={MAP_H - 7} textAnchor="end" fontSize="7">© OpenStreetMap contributors</text>
           </svg>
 
-          {/* スライムは建物の上にのせる。SVGの座標を％に直して重ねる */}
-          <div className="map-pins">
-            {MAP_BUILDINGS.map((b) => {
-              const pins = byBuilding.get(b.key);
-              if (!pins?.length) return null;
-              return (
-                <button
-                  key={b.key}
-                  className={`map-pin${picked === b.key ? ' on' : ''}`}
-                  // 建物の北がわの端に立たせて、まんなかの字を隠さないようにする
-                  style={{ left: `${(b.cx / MAP_W) * 100}%`, top: `${((b.top + (b.cy - b.top) * 0.35) / MAP_H) * 100}%` }}
-                  onClick={() => setPicked((p) => (p === b.key ? null : b.key))}
-                  aria-label={`${b.label}に${pins.length}人`}
-                >
-                  {pins.slice(0, 3).map((p) => (
-                    <span
-                      key={p.id}
-                      className={`map-slime${p.self ? ' self' : ''}`}
-                      dangerouslySetInnerHTML={{ __html: slimeSvg(p.color, eventOf()) }}
-                    />
-                  ))}
-                  {pins.length > 3 && <span className="map-more">+{pins.length - 3}</span>}
-                </button>
-              );
-            })}
-          </div>
+          <svg className="map-svg map-names" viewBox={`0 0 ${MAP_W} ${MAP_H}`} aria-hidden="true">
+            {MAP_BUILDINGS.map((b) => (
+              <Tag
+                key={b.key}
+                b={b}
+                pins={byBuilding.get(b.key) ?? []}
+                on={picked === b.key}
+                onPick={() => setPicked((p) => (p === b.key ? null : b.key))}
+              />
+            ))}
+          </svg>
         </div>
 
         {pickedBuilding && (
           <div className="card map-card">
             <div className="map-card-head">
-              <span className="map-glyph">{pickedBuilding.glyph}</span>
+              <Thumb b={pickedBuilding} live={here.length > 0} />
               <div>
                 <div className="map-card-name">{pickedBuilding.label}</div>
                 <div className="map-card-sub">{here.length ? `${here.length}人がここに` : 'だれもいません'}</div>
@@ -187,9 +174,7 @@ function SelfOrAvatar({ pin }: { pin: Pin }) {
 
 function Building({ b, count, on, onPick }: { b: MapBuilding; count: number; on: boolean; onPick(): void }) {
   const live = count > 0;
-  if (b.area) return <Area b={b} live={live} count={count} on={on} onPick={onPick} />;
-  const fill = b.soft ? (live ? '#7BC96F' : '#CFE3C4') : live ? 'var(--brand)' : '#D6CFC6';
-  const ink = live ? '#FFFFFF' : '#A29A91';
+  if (b.onlyLive && !live) return null;
   return (
     <g
       className={`map-bld${live ? ' live' : ''}${on ? ' on' : ''}`}
@@ -199,34 +184,40 @@ function Building({ b, count, on, onPick }: { b: MapBuilding; count: number; on:
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(); } }}
       aria-label={`${b.label}${live ? `・${count}人` : ''}`}
     >
-      <polygon points={b.points} fill="rgba(28,25,23,.10)" transform="translate(0 2.5)" />
-      <polygon points={b.points} fill={fill} strokeLinejoin="round"
-        stroke={on ? 'var(--ink)' : fill} strokeWidth={on ? 2.5 : 1} />
-      <text x={b.cx} y={b.cy} textAnchor="middle" dominantBaseline="central" fontSize={b.size} fontWeight="800" fill={ink}>
-        {b.glyph}
-      </text>
+      {live && b.lit && <image href={b.lit.href} x={b.lit.x} y={b.lit.y} width={b.lit.w} height={b.lit.h} />}
+      {b.points
+        ? <polygon className="map-hit" points={b.points} />
+        : <rect className="map-hit" x={b.cx - b.tagW / 2} y={b.cy - TAG_H / 2} width={b.tagW} height={TAG_H} />}
     </g>
   );
 }
 
-/** 小屋が寄り集まった区画（βヴィレッジなど）。点線で囲み、名前を上の端に出す。中の小屋は背景に描いてある */
-function Area({ b, live, count, on, onPick }: { b: MapBuilding; live: boolean; count: number; on: boolean; onPick(): void }) {
+/** 名前の札と、そこにいる人の点（1人1つ）。読み上げは Building のほうで足りる */
+function Tag({ b, pins, on, onPick }: { b: MapBuilding; pins: Pin[]; on: boolean; onPick(): void }) {
+  if (b.onlyLive && !pins.length) return null;
+  const { dots, more } = dotsOf(b, pins.length);
   return (
-    <g
-      className={`map-bld map-area${live ? ' live' : ''}${on ? ' on' : ''}`}
-      onClick={onPick}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(); } }}
-      aria-label={`${b.label}${live ? `・${count}人` : ''}`}
-    >
-      <polygon points={b.points} fill={live ? 'rgba(123,201,111,.30)' : 'rgba(233,240,223,.55)'}
-        stroke={on ? 'var(--ink)' : live ? '#5FAE52' : '#A9BE95'} strokeWidth={on ? 2.5 : 1.4}
-        strokeDasharray={on ? undefined : '5 4'} strokeLinejoin="round" />
-      <text x={b.cx} y={b.cy} textAnchor="middle" dominantBaseline="central" fontSize={b.size} fontWeight="800"
-        fill={live ? '#3F7F35' : '#7B8B63'}>
-        {b.glyph}
-      </text>
+    <g className={`map-name${pins.length ? ' live' : ''}${on ? ' on' : ''}`} onClick={onPick}>
+      <rect x={b.cx - b.tagW / 2} y={b.cy - TAG_H / 2} width={b.tagW} height={TAG_H} rx={TAG_H / 2} />
+      <text x={b.cx} y={b.cy + 0.5} textAnchor="middle" dominantBaseline="central" fontSize={TAG_FONT} fontWeight="700">{b.tag}</text>
+      {dots.map(([x, y], i) => (
+        <circle key={pins[i].id} className={pins[i].self ? 'self' : undefined} cx={x} cy={y} r={DOT_R} fill={pins[i].color} />
+      ))}
+      {more && <text className="map-more" x={more.x} y={more.y} dominantBaseline="central" fontSize="10" fontWeight="700">+{more.n}</text>}
     </g>
+  );
+}
+
+/** カードの左に出す、建物の小さな絵。字は入れない（長い名前がはみ出すため。名前はすぐ横に出る） */
+function Thumb({ b, live }: { b: MapBuilding; live: boolean }) {
+  const box = thumbBox(b);
+  if (!box) return <span className="map-thumb map-thumb-none" aria-hidden="true">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M12 21s7-6.2 7-11.5a7 7 0 1 0-14 0C5 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.4" /></svg>
+    </span>;
+  return (
+    <svg className="map-thumb" viewBox={box} aria-hidden="true">
+      <image href={MAP_IMAGE} width={MAP_W} height={MAP_H} />
+      {live && b.lit && <image href={b.lit.href} x={b.lit.x} y={b.lit.y} width={b.lit.w} height={b.lit.h} />}
+    </svg>
   );
 }
