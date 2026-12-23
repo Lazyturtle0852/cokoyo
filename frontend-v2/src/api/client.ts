@@ -147,8 +147,9 @@ export const api = {
   logout: () => request<null>('POST', '/v1/auth/logout'),
   logoutAll: () => request<null>('POST', '/v1/auth/logout-all'),
   deleteAccount: () => request<null>('DELETE', '/v1/me'),
-  completeOnboarding: (displayName: string, mac: string, label: string) =>
-    request<Me>('POST', '/v1/onboarding', { displayName, mac, label }),
+  /** 表示名だけで登録を終える。端末はこのあと addMac で足す（後回しにもできる） */
+  completeOnboarding: (displayName: string) =>
+    request<Me>('POST', '/v1/onboarding', { displayName }),
   getMe: (silent = false) => request<Me>('GET', '/v1/me', undefined, silent),
   // 同じ値で上書きするだけなので、二重に届いても同じ
   updateMe: (patch: { displayName?: string; hidden?: boolean; discoverable?: boolean; color?: SlimeColor | null }) => request<Me>('PATCH', '/v1/me', patch, false, true),

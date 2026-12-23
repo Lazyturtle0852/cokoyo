@@ -67,7 +67,7 @@ export function createHarness() {
     const sub = newSecret();
     const email = `${sub.slice(0, 12).toLowerCase()}@keio.jp`;
     const pending = repo.findOrCreateGoogleUser(sub, email);
-    const user = repo.completeUser(pending.id, displayName, mac.replace(/[:-]/g, "").toLowerCase(), "端末");
+    const user = repo.completeUser(pending.id, displayName, { mac: mac.replace(/[:-]/g, "").toLowerCase(), label: "端末" });
     const sessionToken = newSecret();
     repo.createSession(user.id, sessionToken);
     const me = { userId: user.user_id, shareKey: user.share_key as string, sessionToken };

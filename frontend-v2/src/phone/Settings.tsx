@@ -70,9 +70,10 @@ export function Settings() {
 
     <PushSetting />
 
-    <div className="sec"><h3>キャンパスの検知</h3><span>{me.macs.length} / 5台</span></div>
+    <div className="sec" id="devices"><h3>キャンパスの検知</h3><span>{me.macs.length} / 5台</span></div>
     <div className="card">
       <p className="row-note">登録した端末のどれかがキャンパスのWiFiにつながると、在校と判定します。</p>
+      {me.macs.length === 0 && <p className="row-note">まだ端末がありません。登録するまで、あなたが来ていてもフレンドには伝わらず、ポイントも入りません。</p>}
       {me.macs.map((item) => <div className="mac-device" key={item.id}>
         <div className="kv"><div><div className="k">{item.label}</div><div className="v mono">{item.macMasked}</div></div>
           <button className="mini-btn" onClick={() => { setEditingMacId(item.id); setLabel(item.label); setMac(''); }}>編集</button></div>

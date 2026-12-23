@@ -397,11 +397,12 @@ export function createRepo(db: Db) {
       return user;
     },
 
-    completeUser(id: number, displayName: string, mac: string, label: string): User {
+    /** device は省ける（表示名だけで登録を終え、端末はあとから addMac で足す）。 */
+    completeUser(id: number, displayName: string, device?: { mac: string; label: string }): User {
       db.exec("BEGIN IMMEDIATE");
       try {
         const now = new Date().toISOString();
-        q.insertMac.run(id, mac, label, now);
+        if (device) q.insertMac.run(id, device.mac, device.label, now);
         q.completeUser.run(displayName, newShareKey(), now, id);
         db.exec("COMMIT");
         return one<User>(q.userById.get(id)) as User;

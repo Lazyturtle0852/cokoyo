@@ -74,17 +74,19 @@ export function createInsights(db: Db) {
       const from20 = days[0]!;
       const from5 = days[DAYS - WEEK]!;
       const onboarded = "onboarding_completed_at IS NOT NULL";
+      const hasDevice = "EXISTS (SELECT 1 FROM mac_addresses m WHERE m.user_id = u.id)";
       const checkLogSince = (get("SELECT MIN(date) AS d FROM check_daily").d as string | null) ?? null;
 
       // ── 離脱：段階ごとの人数（下の段階ほど、上の段階の人の中に含まれる）──
       // フレンドの有無は順番に並ばない（来校していなくてもフレンドはいる）ので、ここには入れず network に出す
       const n = (sql: string) => num(get(sql).n);
-      const pressed = n(`SELECT COUNT(*) AS n FROM users u WHERE ${onboarded} AND (
+      const pressed = n(`SELECT COUNT(*) AS n FROM users u WHERE ${onboarded} AND ${hasDevice} AND (
           EXISTS (SELECT 1 FROM check_daily c WHERE c.user_id = u.id)
           OR EXISTS (SELECT 1 FROM visits v WHERE v.user_id = u.id))`);
       const funnel: InsightsResponse["funnel"] = [
         { key: "login", label: "Googleでログインした", count: n("SELECT COUNT(*) AS n FROM users") },
-        { key: "onboarded", label: "登録を終えた（MACアドレスまで）", count: n(`SELECT COUNT(*) AS n FROM users WHERE ${onboarded}`) },
+        { key: "onboarded", label: "登録を終えた（表示名まで）", count: n(`SELECT COUNT(*) AS n FROM users WHERE ${onboarded}`) },
+        { key: "device", label: "端末を登録した（MACアドレス）", count: n(`SELECT COUNT(*) AS n FROM users u WHERE ${onboarded} AND ${hasDevice}`) },
         {
           key: "pressed", label: "在校確認を押した", count: pressed,
           note: checkLogSince ? `${checkLogSince}より前は、キャンパスで確認できた人だけ数えています` : "回数の記録はこれから。今はキャンパスで確認できた人だけ数えています",
