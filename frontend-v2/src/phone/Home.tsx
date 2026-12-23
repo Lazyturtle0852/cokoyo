@@ -96,7 +96,7 @@ export function Home() {
               <li><span>スマホが <b>keiomobile2・eduroam・CNS</b> のどれかにつながっているか見る</span></li>
               <li><span>つないですぐは出ません。<b>10分ほどたってから</b>もう一度押す</span></li>
               <li><span>今つないでいるWiFiのMACアドレスが、登録したものと同じか見る（WiFiごとに違います）</span></li>
-              <li><span>iPhone は<b>プライベートWi-Fiアドレス</b>を「<b>固定</b>」にする（「ローテーション」だと番号が変わります）</span></li>
+              <li><span>iPhone は、キャンパスのWiFiの<b>プライベートWi-Fiアドレス</b>を「<b>固定</b>」にする（「ローテーション」だと番号が変わります）</span></li>
             </ol>
             <button className="btn btn-quiet" onClick={openDevices}>登録した端末を見る</button>
           </details>
