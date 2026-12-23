@@ -1,34 +1,38 @@
-// はじめての登録（ようこそ → 表示名 → 端末 → 完了）。
-// 表示名を送った時点で登録は終わる。端末（MACアドレス）は「あとで」を選べて、設定からも足せる
+// はじめての登録（表示名 → 誘ってくれた人への申請 → 端末 → ホーム画面に追加）。
+//
+// 表示名を送った時点で登録は終わる。そのあとは、どこでやめてもホームから続きができる。
+//
+// ホーム画面への追加は最後に置く。iPhone では、追加したアイコンから開くと Safari とは別の
+// 入れ物になり、預かっていた招待（src/app/invite.ts）が引き継がれない。先に追加してもらうと、
+// 誘われて来た人が、だれに誘われたか分からないまま始まってしまう。
 
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { useInstall } from '../app/install';
-import { pendingInvite } from '../app/invite';
+import { clearPendingInvite, pendingInvite } from '../app/invite';
 import { api, callLog, type ApiError } from '../api/client';
-import { useMockBackend } from '../config';
+import type { InviteResponse } from '../api/types';
+import { DeviceSetup } from './DeviceSetup';
 import { InstallStep } from './Install';
-import { deviceLabel, MacGuide, type Os } from './MacGuide';
-import { Icon } from './ui';
+import { markNewsSeen } from './NewsCard';
+import { Avatar } from './ui';
 
-type Step = 'install' | 'name' | 'mac' | 'done';
-
-const normalizeMac = (s: string) => s.trim().toLowerCase().replace(/-/g, ':');
-const validMac = (s: string) => /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(s);
+type Step = 'name' | 'invite' | 'device' | 'install';
 
 export function Onboarding() {
-  const { completeRegistration, finishOnboarding, initialDisplayName } = useApp();
+  const { completeRegistration, finishOnboarding, initialDisplayName, friends, me } = useApp();
   const { canOffer } = useInstall();
-  const [step, setStep] = useState<Step>(canOffer ? 'install' : 'name');
+  const [step, setStep] = useState<Step>('name');
   const [name, setName] = useState(initialDisplayName);
-  const [mac, setMac] = useState('');
-  const [label, setLabel] = useState(deviceLabel('ios'));
-  const [skipped, setSkipped] = useState(false);
+  const [host, setHost] = useState<InviteResponse | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
   useEffect(() => { contentRef.current?.scrollTo({ top: 0 }); }, [step]);
   const go = (next: Step) => { setError(''); setStep(next); };
+
+  const finish = () => { markNewsSeen(); finishOnboarding('home'); };
+  const afterDevice = () => (canOffer ? go('install') : finish());
 
   const submitName = async () => {
     if (!name.trim() || busy) return;
@@ -38,76 +42,66 @@ export function Onboarding() {
       // 登録はできたのに、続きの読み込みで失敗して押し直したときは、そのまま先へ進める
       await api.completeOnboarding(name.trim()).catch((e) => { if ((e as ApiError).code !== 'already_onboarded') throw e; });
       await completeRegistration();
-      go('mac');
+      const key = pendingInvite();
+      // 招待の相手が見つからなくても、登録は止めない（預かりは残るので、ホームに入ったところでもう一度確かめる）
+      const found = key ? await api.getInvite(key).catch(() => null) : null;
+      setHost(found);
+      go(found && (found.relation === 'none' || found.relation === 'incoming') ? 'invite' : 'device');
     } catch (e) { setError((e as ApiError).message); }
     finally { setBusy(false); }
   };
 
-  const submitMac = async () => {
-    const normalized = normalizeMac(mac);
-    if (!validMac(normalized) || normalized === '02:00:00:00:00:00') {
-      setError('キャンパスのWiFi設定に表示されたMACアドレスを入力してください');
-      return;
-    }
-    if (!label.trim() || label.trim().length > 30) { setError('端末の名前は1〜30文字で入力してください'); return; }
+  const answerInvite = async (yes: boolean) => {
+    if (busy) return;
     setBusy(true); setError('');
-    callLog.begin('端末を登録');
+    callLog.begin('招待の相手にフレンド申請');
     try {
-      await api.addMac(normalized, label.trim());
-      await completeRegistration();
-      setStep('done');
+      if (yes) { await api.addFriend(pendingInvite(), 'link'); await completeRegistration(); }
+      clearPendingInvite();
+      go('device');
     } catch (e) { setError((e as ApiError).message); }
     finally { setBusy(false); }
   };
 
-  if (step === 'install') return <InstallStep onNext={() => go('name')} />;
+  if (step === 'install') return <InstallStep onNext={finish} />;
+
   if (step === 'name') return (
     <div className="content ob" ref={contentRef}>
-      <p className="ob-step">1 / 2</p>
-      <h2 className="ob-title">フレンドに表示される名前</h2>
-      <p className="ob-lead">あとから設定で変えられます。</p>
-      {pendingInvite() && <p className="row-note">登録が終わったら、招待してくれた人にフレンド申請するかを確かめます。</p>}
+      <h2 className="ob-title">フレンドに見える名前</h2>
+      <p className="ob-lead">友だちが見て、あなただと分かる名前にしてください。あとから変えられます。</p>
       <label className="field-label" htmlFor="obName">表示名</label>
-      <input className="field" id="obName" maxLength={20} placeholder="例）ゆうき" value={name} autoComplete="nickname" autoFocus
+      <input className="field" id="obName" maxLength={20} placeholder="例）ゆうき" value={name} autoComplete="nickname"
         onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void submitName(); }} />
       <p className="field-err" role="alert">{error}</p>
-      <button className="btn btn-primary" onClick={() => void submitName()} disabled={!name.trim() || busy}>{busy ? '登録しています…' : '次へ'}</button>
+      <button className="btn btn-primary" onClick={() => void submitName()} disabled={!name.trim() || busy}>{busy ? '登録しています…' : 'つぎへ'}</button>
     </div>
   );
-  if (step === 'mac') {
+
+  if (step === 'invite' && host) {
+    const { user, relation } = host;
     return (
-      <div className="content ob" ref={contentRef}>
-        <p className="ob-step">2 / 2</p>
-        <h2 className="ob-title">最初の端末を登録</h2>
-        <p className="ob-lead">登録すると、あなたがキャンパスにいることがフレンドに伝わり、ポイントも入ります。キャンパスのWiFiで使うMACアドレスを入力してください。</p>
-        <button className="btn btn-quiet" onClick={() => { setSkipped(true); go('done'); }} disabled={busy}>あとで登録する</button>
-        <p className="row-note">キャンパスの外にいるときは、あとで大丈夫です。設定からいつでも登録できます。</p>
-        <div className="ssid-chips" aria-label="判定できるネットワーク">
-          <span>keiomobile2</span><span>eduroam</span><span>CNS</span>
-        </div>
-        <p className="row-note ssid-note">どのネットワークにつないでいても、キャンパスにいると判定できます。ふだんつなぐネットワークのアドレスを登録してください。</p>
-        <MacGuide onOs={(o: Os) => setLabel(deviceLabel(o))} />
-        <label className="field-label" htmlFor="obLabel">端末の名前</label>
-        <input className="field" id="obLabel" maxLength={30} value={label} onChange={(e) => setLabel(e.target.value)} />
-        <label className="field-label" htmlFor="obMac">MACアドレス</label>
-        <input className="field mono" id="obMac" placeholder="例）a2:3f:9c:1b:7e:44" value={mac}
-          autoComplete="off" autoCapitalize="off" spellCheck={false} aria-describedby="obMacErr"
-          onChange={(e) => setMac(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void submitMac(); }} />
-        <p className="field-err" id="obMacErr" role="alert">{error}</p>
-        {useMockBackend && <button className="demo-link" onClick={() => setMac('5e:12:34:56:78:90')}>（デモ）例のアドレスを入れる</button>}
-        <button className="btn btn-primary" onClick={() => void submitMac()} disabled={busy}>{busy ? '登録しています…' : '登録する'}</button>
+      <div className="content ob ob-done" ref={contentRef}>
+        <div className="ob-host"><Avatar userId={user.userId} name={user.displayName} avatar={user.avatar} /></div>
+        <h2 className="ob-title">{user.displayName}さんからの招待です</h2>
+        <p className="ob-lead">{relation === 'incoming'
+          ? 'フレンドになると、おたがいがキャンパスにいるか分かります。'
+          : '申請して承認されると、おたがいがキャンパスにいるか分かります。'}</p>
+        <p className="field-err" role="alert">{error}</p>
+        <button className="btn btn-primary" onClick={() => void answerInvite(true)} disabled={busy}>
+          {busy ? '送っています…' : relation === 'incoming' ? 'フレンドになる' : 'フレンド申請する'}
+        </button>
+        <button className="btn btn-quiet" onClick={() => void answerInvite(false)} disabled={busy}>今はしない</button>
       </div>
     );
   }
+
+  const mate = friends?.friends[0]?.displayName ?? friends?.requests.outgoing[0]?.displayName;
   return (
-    <div className="content ob ob-done">
-      <div className="done-mark"><Icon.Check /></div>
-      <h2 className="ob-title">登録しました</h2>
-      <p className="ob-lead">{skipped
-        ? 'フレンドがキャンパスにいるかは、もう見られます。次にキャンパスに行ったら、設定から端末を登録してください。'
-        : 'キャンパスで「ポイント獲得（在校確認）」を押すと、あなたとフレンドの様子が分かります。'}</p>
-      <button className="btn btn-primary" onClick={() => finishOnboarding('friends')}>フレンドを追加する</button>
-      <button className="btn btn-quiet" onClick={() => finishOnboarding('home')}>あとで</button>
+    <div className="content ob" ref={contentRef}>
+      {me && <DeviceSetup onDone={afterDevice} onLater={afterDevice} head={<>
+        <h2 className="ob-title"><span className="ph">キャンパスに来たことを、</span><span className="ph">{mate ? `${mate}さん` : 'フレンド'}に伝えよう</span></h2>
+        <p className="ob-lead">スマホの番号を1つ登録すると、大学のWiFiにつながっているだけで伝わります。</p>
+      </>} />}
     </div>
   );
 }

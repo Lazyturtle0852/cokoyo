@@ -63,7 +63,8 @@ interface AppActions {
 
   /** バックエンドを呼ぶ操作を包む。失敗したらメッセージを出す。成功したら true */
   run(name: string, fn: () => Promise<void>): Promise<boolean>;
-  check(): Promise<void>;
+  /** 結果も返す。押せなかった・失敗したときは undefined。quiet なら、ポイントが入らなかったお知らせを出さない */
+  check(quiet?: boolean): Promise<CheckResponse | undefined>;
   toggleHide(): Promise<void>;
   reloadFriends(silent?: boolean): Promise<void>;
   setMe(me: Me): void;
@@ -301,7 +302,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // ---------------------------------------------------------------
   // 在校確認のあとの演出：スライムが現れ、ポイントが1つずつ累計に足される
   // ---------------------------------------------------------------
-  const celebrate = useCallback((r: CheckResponse, before: number) => {
+  const celebrate = useCallback((r: CheckResponse, before: number, quiet = false) => {
     timers.current.forEach(clearTimeout);
     timers.current = [];
     const later = (ms: number, fn: () => void) => { timers.current.push(window.setTimeout(fn, ms)); };
@@ -323,7 +324,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     if (!items.length) {
       setDisplayTotal(null);
-      later(reactions.length ? landed : Math.min(landed, 400), () => showToast(r.points.notice ?? '今の分は獲得済みです'));
+      if (!quiet) later(reactions.length ? landed : Math.min(landed, 400), () => showToast(r.points.notice ?? '今の分は獲得済みです'));
       return;
     }
     if (r.points.notice) later(landed + items.length * 460 + 300, () => showToast(r.points.notice as string));
@@ -342,7 +343,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const lastCheckRef = useRef(lastCheck);
   lastCheckRef.current = lastCheck;
-  const check = useCallback(async () => {
+  const check = useCallback(async (quiet = false) => {
     if (busy.current || !points || !me) return;
     const before = points.total;
     const box: { result?: CheckResponse } = {};
@@ -363,7 +364,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setChecking(false);
       }
     });
-    if (box.result) celebrate(box.result, before);
+    if (box.result) celebrate(box.result, before, quiet);
+    return box.result;
   }, [celebrate, me, points, run]);
 
   // フレンドのスライムを連打し終えたら送る。すぐには届かず、相手の画面にこちらのスライムが出たときに届く

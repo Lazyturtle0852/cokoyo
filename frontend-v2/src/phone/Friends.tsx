@@ -80,7 +80,7 @@ export function Friends() {
 
       <Section id="friends.list" title="フレンド" aside={`${friends.friends.length}人`}>
       <div className="card">
-        {friends.friends.length === 0 && <div className="pt-empty">まだフレンドがいません。「フレンドを追加」から始めましょう</div>}
+        {friends.friends.length === 0 && <div className="pt-empty">まずは、キャンパスでよく会う1人を誘ってみよう</div>}
         {friends.friends.map((f) => {
           const open = expanded === f.userId;
           const armed = armedBlock === f.userId;

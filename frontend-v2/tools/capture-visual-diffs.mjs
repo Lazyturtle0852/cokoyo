@@ -55,7 +55,7 @@ try {
   await shot('06-onboarding-name');
   await page.getByRole('textbox', { name: '表示名' }).fill('新しい学生');
   await page.getByRole('button', { name: '次へ' }).click();
-  await ready('最初の端末を登録');
+  await ready('伝えよう');
   await shot('07-onboarding-first-mac');
   await page.locator('.content').evaluate((e) => { e.scrollTop = e.scrollHeight; });
   await shot('07b-onboarding-first-mac-form');

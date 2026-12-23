@@ -8,6 +8,9 @@ import { useApp } from '../app/AppContext';
 const KEY = 'cokoyo-news:2026-10-greet:v2';
 const readSeen = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
 
+/** はじめての人には「新しくできること」は要らないので、見たことにしておく */
+export const markNewsSeen = () => { try { localStorage.setItem(KEY, '1'); } catch { /* 保存できない環境 */ } };
+
 export function NewsCard() {
   const { setTab } = useApp();
   const [seen, setSeen] = useState(readSeen);

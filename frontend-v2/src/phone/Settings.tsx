@@ -2,15 +2,15 @@ import { useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { api, rememberLoginEmail } from '../api/client';
 import { disablePush } from '../app/push';
+import { macProblem, readMac } from '../app/mac';
 import { config, useMockBackend } from '../config';
 import { AvatarPicker } from './AvatarPicker';
 import { Feedback } from './Feedback';
-import { deviceLabel, MacGuide } from './MacGuide';
+import { DeviceSetup } from './DeviceSetup';
 import { PushSetting } from './PushSetting';
 import { SlimeColorPicker } from './SlimeColorPicker';
 import { fullDate } from './ui';
 
-const normalizeMac = (value: string) => value.trim().toLowerCase().replace(/-/g, ':');
 
 export function Settings() {
   const { me, run, setMe, setTab, showToast, restart, forgetCheck } = useApp();
@@ -20,7 +20,7 @@ export function Settings() {
   const [name, setName] = useState('');
   const [editingMacId, setEditingMacId] = useState<number | 'new' | null>(first ? 'new' : null);
   const [mac, setMac] = useState('');
-  const [label, setLabel] = useState(first ? deviceLabel('ios') : '');
+  const [label, setLabel] = useState('');
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [armedLeave, setArmedLeave] = useState(false);
   if (!me) return null;
@@ -31,18 +31,17 @@ export function Settings() {
     if (ok) setEditingName(false);
   };
   const saveMac = async () => {
-    const value = normalizeMac(mac);
+    if (typeof editingMacId !== 'number') return;
+    const r = mac.trim() ? readMac(mac) : null;
+    if (r && !r.ok) { showToast(macProblem(r.reason, 'Wi-Fiアドレス')); return; }
     const ok = await run('端末を保存', async () => {
-      if (editingMacId === 'new') await api.addMac(value, label.trim());
-      else if (typeof editingMacId === 'number') await api.editMac(editingMacId, { mac: value || undefined, label: label.trim() });
+      await api.editMac(editingMacId, { mac: r?.ok ? r.mac : undefined, label: label.trim() });
       await refreshMe();
-      // 前の確認は、この端末を見ていない。「キャンパス外です」のまま残さない
-      if (value) forgetCheck();
-      showToast(first ? '端末を登録しました' : '端末を保存しました');
+      // 前の確認は、変えたあとのアドレスを見ていない。「キャンパス外です」のまま残さない
+      if (r) forgetCheck();
+      showToast('端末を保存しました');
     });
-    if (!ok) return;
-    setEditingMacId(null); setMac(''); setLabel('');
-    if (first) setTab('home'); // 次にすること（在校確認）のボタンがある画面へ
+    if (ok) { setEditingMacId(null); setMac(''); setLabel(''); }
   };
   const removeMac = async () => {
     if (deleteId === null) return;
@@ -80,22 +79,22 @@ export function Settings() {
     <div className="sec" id="devices"><h3>キャンパスの検知</h3><span>{me.macs.length} / 5台</span></div>
     <div className="card">
       <p className="row-note">登録した端末のどれかがキャンパスのWiFiにつながると、在校と判定します。</p>
-      {me.macs.length === 0 && <p className="row-note">まだ端末がありません。登録するまで、あなたが来ていてもフレンドには伝わらず、ポイントも入りません。</p>}
+      {me.macs.length === 0 && <p className="row-note">まだ端末がありません。登録すると、あなたが来たことがフレンドに伝わり、ポイントも入ります。</p>}
       {me.macs.map((item) => <div className="mac-device" key={item.id}>
         <div className="kv"><div><div className="k">{item.label}</div><div className="v mono">{item.macMasked}</div></div>
           <button className="mini-btn" onClick={() => { setEditingMacId(item.id); setLabel(item.label); setMac(''); }}>編集</button></div>
         <p className="row-note">{fullDate(item.registeredAt)}に登録</p>
         <button className="mini-btn" disabled={me.macs.length <= 1} onClick={() => setDeleteId(item.id)}>削除</button>
       </div>)}
-      {editingMacId !== null && <div className="mac-editor">
-        <h4>{editingMacId === 'new' ? '端末を追加' : '端末を編集'}</h4>
-        <details className="manual" open={first}>
-          <summary>MACアドレスの調べ方</summary>
-          <MacGuide onOs={(os) => { if (editingMacId === 'new') setLabel(deviceLabel(os)); }} />
-        </details>
+      {editingMacId === 'new' && (
+        <DeviceSetup later="やめる" onLater={me.macs.length ? () => setEditingMacId(null) : undefined}
+          onDone={() => { setEditingMacId(null); setTab('home'); }} />
+      )}
+      {typeof editingMacId === 'number' && <div className="mac-editor">
+        <h4>端末を編集</h4>
         <label className="field-label" htmlFor="macLabel">端末の名前</label>
         <input className="field" id="macLabel" maxLength={30} value={label} onChange={(e) => setLabel(e.target.value)} />
-        <label className="field-label" htmlFor="macValue">MACアドレス{editingMacId === 'new' ? '' : '（変更する場合のみ）'}</label>
+        <label className="field-label" htmlFor="macValue">MACアドレス（変更する場合のみ）</label>
         <input className="field mono" id="macValue" value={mac} placeholder="例）a2:3f:9c:1b:7e:44" autoComplete="off" autoCapitalize="off" spellCheck={false} onChange={(e) => setMac(e.target.value)} />
         <div className="inline-actions"><button className="mini-btn primary" onClick={() => void saveMac()}>保存</button><button className="mini-btn" onClick={() => setEditingMacId(null)}>やめる</button></div>
       </div>}
@@ -103,7 +102,7 @@ export function Settings() {
         <p>この端末を削除すると、在校判定に使われなくなります。</p>
         <div className="inline-actions"><button className="mini-btn primary" onClick={() => void removeMac()}>削除する</button><button className="mini-btn" onClick={() => setDeleteId(null)}>やめる</button></div>
       </div>}
-      {editingMacId === null && <button className="btn btn-quiet" disabled={me.macs.length >= 5} onClick={() => { setEditingMacId('new'); setLabel('新しい端末'); setMac(''); }}>端末を追加</button>}
+      {editingMacId === null && <button className="btn btn-quiet" disabled={me.macs.length >= 5} onClick={() => setEditingMacId('new')}>端末を追加</button>}
     </div>
 
     <div className="sec"><h3>アカウント</h3></div>

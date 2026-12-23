@@ -8,6 +8,7 @@ import { HideCard } from './HideCard';
 import { InstallCard } from './Install';
 import { NewsCard } from './NewsCard';
 import { Avatar, Icon, isToday, when } from './ui';
+import { PushNudge } from './PushNudge';
 import { Section } from './Section';
 
 /** 前の確認からこれだけたったら、押し直しをすすめる */
@@ -41,12 +42,13 @@ export function Home() {
   };
 
   const kick = lc ? `${when(lc.checkedAt)} に確認` : 'まだ確認していません';
-  const title = noDevice ? 'まだ端末が未登録です' : !lc ? 'キャンパスにいる？' : unknown ? '在校を判定できません' : present ? 'キャンパスにいます' : 'キャンパス外です';
-  const sub = noDevice ? 'あなたが来ていても、フレンドには伝わりません' : !lc ? 'ボタンで、あなたとフレンドの様子を確認' : unknown ? '大学側の通信を確認できませんでした。もう一度お試しください' : present ? lc.me.building : '登録した端末がWiFiで見つかりません';
+  const seen = friends.friends.filter((f) => lc?.friends.some((r) => r.userId === f.userId && r.present));
+  const title = noDevice ? (seen.length ? `${seen[0].displayName}さん${seen.length > 1 ? `たち${seen.length}人` : ''}がキャンパスにいます` : 'フレンド、来てるかな？') : !lc ? 'キャンパスにいる？' : unknown ? '在校を判定できません' : present ? 'キャンパスにいます' : 'キャンパス外です';
+  const sub = noDevice ? (seen.length ? 'あなたが来ても、まだ伝わりません' : 'ボタンで、フレンドの様子を確認') : !lc ? 'ボタンで、あなたとフレンドの様子を確認' : unknown ? '大学側の通信を確認できませんでした。もう一度お試しください' : present ? lc.me.building : '登録した端末がWiFiで見つかりません';
   const minutes = lc ? Math.floor((now - new Date(lc.checkedAt).getTime()) / 60000) : 0;
   const stale = fresh && minutes * 60000 >= STALE_MS;
   const hint = noDevice
-    ? 'フレンドの様子は、登録の前でも見られます'
+    ? '端末を登録すると、あなたが来たことも伝わり、ポイントが入ります'
     : stale
     ? `${minutes}分前の確認です。もう一度確認してください`
     : me.hidden
@@ -84,11 +86,11 @@ export function Home() {
           <div className="kick"><span className={`pulse${fresh && present ? ' live' : ''}`} /><span>{kick}</span></div>
           {me.hidden && <span className="hidechip">かくれんぼ中</span>}
         </div>
-        <div className="check-title">{title}<span className="check-sub">{sub}</span></div>
-        {noDevice && <button className="btn btn-primary btn-check" onClick={openDevices}>端末を登録する</button>}
-        <button className={`btn btn-check ${noDevice ? 'btn-quiet' : 'btn-primary'}`} onClick={() => void check()} disabled={checking}>
+        <div className="check-title"><span>{title}</span><span className="check-sub">{sub}</span></div>
+        <button className={`btn btn-check ${noDevice && seen.length ? 'btn-quiet' : 'btn-primary'}`} onClick={() => void check()} disabled={checking}>
           {checking ? '確認しています…' : noDevice ? 'フレンドの様子を見る' : <>ポイント獲得<span className="btn-sub">（在校確認）</span></>}
         </button>
+        {noDevice && <button className={`btn btn-check ${seen.length ? 'btn-primary first' : 'btn-quiet'}`} onClick={openDevices}>自分の端末を登録する</button>}
         {lc?.me.presence === 'absent' && !noDevice && (
           <details className="manual">
             <summary>キャンパスにいるのに出ないとき</summary>
@@ -104,12 +106,14 @@ export function Home() {
         <p className={`btn-hint${stale && !noDevice ? ' stale' : ''}`}>{hint}</p>
       </div>
 
+      {canGreet && seen.length > 0 && <PushNudge friend={seen[0].displayName} />}
+
       <Section id="home.friends" title="フレンド" aside={lc ? `${when(lc.checkedAt)} 時点・${liveCount}人がキャンパスに${changes ? `（${changes}）` : ''}` : '未確認'}>
       <div className="card">
         {sorted.length === 0 && (
           <>
-            <div className="pt-empty">まだフレンドがいません</div>
-            <button className="btn btn-quiet" onClick={() => openAddSheet()}>フレンドを追加</button>
+            <div className="pt-empty">{friends.requests.outgoing.length ? `${friends.requests.outgoing[0].displayName}さんの承認を待っています` : 'まずは、キャンパスでよく会う1人を誘ってみよう'}</div>
+            <button className="btn btn-quiet" onClick={() => openAddSheet()}>{friends.requests.outgoing.length ? 'ほかの人も誘う' : '1人誘う'}</button>
           </>
         )}
         {sorted.map((f) => {

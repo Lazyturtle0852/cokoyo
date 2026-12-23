@@ -14,8 +14,8 @@
   --danger-tint: #FEF2F2;
   --ink: #1C1917;
   --ink-2: #57534E;
-  --muted: #8B8580;
-  --faint: #B5AFA9;
+  --muted: #706A65;
+  --faint: #8F8983;
   --line: #EAE6E1;
   --line-soft: #F2EFEB;
   --card: #FFFFFF;
@@ -52,6 +52,12 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
 /* ---------- 本番（body.plain）: 枠を外して画面いっぱいに ---------- */
 /* 本物のスマホで見るので、偽のステータスバーも「あなたのスマホ」の注記も要らない。
    高さは dvh。iOS ではアドレスバーの出入りで vh がずれる。 */
+/* 見出しの、途中で折りたくないまとまり */
+.ph { display: inline-block; }
+/* 文の折り返し。1字だけの行と、単語の途中の改行をなくす。
+   auto-phrase（文節で折る）は Chrome だけ、balance は Safari 17.5 から効く。どちらも無ければ、これまでどおり */
+p, li > span, .ob-title, .check-title > span, .check-sub, .btn-hint, .fmeta, .pt-empty, .ssub, .toast, summary { text-wrap: balance; word-break: auto-phrase; }
+
 body.plain { padding: 0; height: 100dvh; overflow: hidden; overscroll-behavior: none; }
 body.plain .device { width: 100%; max-width: none; height: 100dvh; padding: 0; border-radius: 0; background: var(--page); box-shadow: none; }
 body.plain .screen { border-radius: 0; }
@@ -90,8 +96,8 @@ body.plain .sheet { border-radius: 28px 28px 0 0; padding-bottom: max(22px, env(
 .btn:disabled { cursor: default; opacity: .55; }
 .btn-primary { background: var(--brand); color: #fff; }
 .btn-primary:hover:not(:disabled) { background: var(--brand-dark); }
-.btn-quiet { background: var(--line-soft); color: var(--ink-2); }
-.btn-quiet:hover { background: var(--line); }
+.btn-quiet { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.btn-quiet:hover { background: var(--line-soft); }
 .btn-sub { font-weight: 500; opacity: .85; font-size: 13.5px; }
 .btn-hint { font-size: 12px; color: var(--muted); text-align: center; margin: 9px 0 0; }
 .btn-add { margin: 0 0 4px; }
@@ -205,7 +211,7 @@ body.plain .sheet { border-radius: 28px 28px 0 0; padding-bottom: max(22px, env(
 .check-title { font-size: 19px; font-weight: 700; letter-spacing: -.01em; margin: 3px 0 0; display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 10px; }
 .check-sub { font-size: 12.5px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
 .btn-check { margin-top: 10px; padding: 12px; border-radius: 13px; }
-.check-card .btn-hint { font-size: 11.5px; margin-top: 7px; }
+.check-card .btn-hint { font-size: 12.5px; margin-top: 7px; }
 
 /* ---------- ホーム ---------- */
 .kick { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
@@ -290,7 +296,7 @@ body.plain .sheet { border-radius: 28px 28px 0 0; padding-bottom: max(22px, env(
 .row-btn.best { color: var(--best); }
 .row-btn.danger { color: var(--danger); }
 .card > .row-btn.danger, .card > .confirm { margin-top: 14px; }
-.row-note { font-size: 11.5px; color: var(--muted); margin: -4px 0 2px; line-height: 1.6; }
+.row-note { font-size: 12.5px; color: var(--muted); margin: -4px 0 2px; line-height: 1.6; }
 .card > .row-note { margin: 8px 0 0; }
 .confirm { background: var(--danger-tint); border-radius: 12px; padding: 11px 12px; }
 .confirm p { font-size: 12px; color: var(--ink-2); margin: 0 0 9px; line-height: 1.6; }
@@ -343,7 +349,9 @@ body.plain .sheet { border-radius: 28px 28px 0 0; padding-bottom: max(22px, env(
 .ob-hero h2 { font-size: 23px; font-weight: 700; letter-spacing: -.01em; line-height: 1.45; margin: 22px 0 0; text-wrap: balance; }
 .ob-welcome .ob-hero h2 { font-size: clamp(18px, 5.3vw, 23px); text-wrap: initial; }
 .ob-welcome > .row-note { margin-top: 12px; text-align: center; }
-.ob > .ob-step:first-child { margin-top: 24px; }
+.ob > .ob-step:first-child, .ob > .ob-title:first-child { margin-top: 28px; }
+.ob > .setup { margin-top: 24px; }
+.ob > .setup-result { margin-top: 90px; }
 .ob-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
 .ob-list li { display: flex; gap: 13px; font-size: 13px; color: var(--ink-2); line-height: 1.6; }
 .ob-list b { display: block; font-size: 14px; color: var(--ink); }
@@ -353,7 +361,7 @@ body.plain .sheet { border-radius: 28px 28px 0 0; padding-bottom: max(22px, env(
 .ob-ico.hide { background: var(--line-soft); color: var(--ink-2); }
 .ob-step { font-size: 12px; font-weight: 700; color: var(--brand); margin: 0 0 4px; letter-spacing: .04em; }
 .ob-title { font-size: 21px; font-weight: 700; letter-spacing: -.01em; line-height: 1.4; margin: 0 0 6px; text-wrap: balance; }
-.ob-lead { font-size: 13px; color: var(--ink-2); margin: 0 0 4px; line-height: 1.65; }
+.ob-lead { font-size: 14px; color: var(--ink-2); margin: 0 0 4px; line-height: 1.65; }
 
 .seg { display: flex; background: var(--line-soft); border-radius: 11px; padding: 3px; gap: 2px; margin: 16px 0 4px; }
 .seg button { flex: 1; border: none; background: transparent; border-radius: 9px; padding: 8px 4px; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; }
@@ -905,3 +913,42 @@ table.admin-users .rel { margin-right: 4px; }
   background-size: 72px 7px; }
 /* 「承認」などの小さいボタンは、隣の「ブロックする」の赤と紛れないように緑にする */
 .xmas .mini-btn.primary { background: #2B7A4B; border-color: #2B7A4B; color: #fff; }
+
+.nudge-title { margin: 0 0 4px; font-size: 14.5px; font-weight: 700; }
+.nudge .row-note { margin: 0; }
+.setup-tip { margin: 8px 0 0; font-size: 12.5px; text-align: center; color: var(--muted); }
+
+/* ---------- 端末の登録（src/phone/DeviceSetup.tsx） ---------- */
+.setup { display: flex; flex-direction: column; }
+.setup > * { flex-shrink: 0; }
+.setup-os { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.link-btn { border: none; background: none; padding: 10px 4px; margin: -4px 0; font-size: 13px; font-weight: 600; color: var(--brand-dark); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.setup .seg { margin: 8px 0 0; }
+.setup .seg button { padding: 11px 2px; font-size: 12.5px; }
+.shots { list-style: none; counter-reset: s; margin: 16px 0 0; padding: 0; display: grid; gap: 14px; }
+.shots li { counter-increment: s; display: grid; grid-template-columns: 26px 1fr; column-gap: 10px; align-items: start; }
+.shots li::before { content: counter(s); width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.shots p { margin: 0; padding-top: 1px; font-size: 14.5px; line-height: 1.6; color: var(--ink); }
+.shots small { display: block; font-size: 12.5px; color: var(--muted); }
+.shot { grid-column: 2; margin-top: 7px; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1px #E0E0E5; font-size: 13px; color: #1C1C1E; }
+.shot div { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; }
+.shot div + div { border-top: 1px solid #ECECF0; }
+.shot span:last-child { color: #75757B; white-space: nowrap; }
+.shot .hl { border-radius: 10px; border-top-color: transparent; box-shadow: inset 0 0 0 2.5px var(--brand); font-weight: 700; }
+.shot .hl span:last-child { color: #1C1C1E; }
+.shot .tap { font-style: normal; font-weight: 700; color: #fff; background: var(--brand); border-radius: 999px; padding: 3px 9px; }
+.setup .btn { margin-top: 18px; }
+.setup-sub { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.setup-why { margin: 14px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+.setup-result { text-align: center; }
+.setup-result .row-note { margin: 10px 0 0; }
+.setup-result .done-mark { margin-top: 8px; }
+.setup-result .link-btn { display: inline; }
+.check-card { display: flex; flex-direction: column; }
+/* 未登録の人で、フレンドが来ているときは「登録する」を先に見せる */
+.check-card .btn-check.first { order: -1; }
+.check-card .check-head { order: -3; } .check-card .check-title { order: -2; }
+.ob-host { display: flex; justify-content: center; margin-bottom: 16px; }
+.ob-host .av { width: 84px; height: 84px; font-size: 32px; }
+.wifi-setup .row-note { margin: 10px 0 0; }
+.wifi-setup .ws-h + .row-note { margin-top: 0; }

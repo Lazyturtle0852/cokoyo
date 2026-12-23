@@ -1,6 +1,6 @@
 // ホーム画面に追加（PWA）の案内
 //
-//   InstallStep … はじめて開いたときの最初の画面（src/phone/Onboarding.tsx）
+//   InstallStep … はじめての登録の、最後の画面（src/phone/Onboarding.tsx）
 //   InstallCard … 登録ずみの人のホームのいちばん上（src/phone/Home.tsx）
 //
 // Android の Chrome はボタン1つで追加できる。iPhone は共有メニューからしか追加できないので、
@@ -51,9 +51,9 @@ function Steps() {
   );
 }
 
-const LEAD = 'ホーム画面から開けるようになり、ふつうのアプリと同じように全画面で使えます。あとからでも追加できます。';
+const LEAD = 'ふつうのアプリと同じように全画面で使えます。追加したアイコンから開くと、もう一度ログインが要ることがあります。登録した内容は残っています。';
 
-/** はじめて開いたときの、いちばん最初の画面 */
+/** はじめての登録の、いちばん最後の画面 */
 export function InstallStep({ onNext }: { onNext(): void }) {
   const { way, install, skip } = useInstall();
 
@@ -66,7 +66,7 @@ export function InstallStep({ onNext }: { onNext(): void }) {
     <div className="content ob">
       <div className="ob-hero inst-hero">
         <div className="wordmark big">COK<span>O</span>YO</div>
-        <h2>まず、ホーム画面に追加しましょう</h2>
+        <h2><span className="ph">ホーム画面に置いておくと、</span><span className="ph">すぐ開けます</span></h2>
       </div>
       <Preview />
       <p className="ob-lead">{LEAD}</p>

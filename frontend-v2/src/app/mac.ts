@@ -1,0 +1,31 @@
+// MACアドレスの読み取り。貼り付けた文字の中から見つける（前後に余計な字があってもよい）
+
+export type MacRead =
+  | { ok: true; mac: string; /** スマホ本体のアドレスらしい（WiFiごとの番号ではなさそう） */ hardware: boolean }
+  | { ok: false; reason: 'empty' | 'ip' | 'hidden' | 'none' };
+
+const PAIRS = /(?<![0-9a-f])[0-9a-f]{2}(?:([:\-. ])[0-9a-f]{2})(?:\1[0-9a-f]{2}){4}(?![0-9a-f])/;
+const PLAIN = /(?<![0-9a-f])[0-9a-f]{12}(?![0-9a-f])/;
+const DOTTED = /(?<![0-9a-f])[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4}(?![0-9a-f])/;
+
+export function readMac(input: string): MacRead {
+  // 全角の英数字・コロンも、ふつうの字に直してから探す
+  const text = input.normalize('NFKC').toLowerCase().replace(/[‐‑–—−]/g, '-');
+  if (!text.trim()) return { ok: false, reason: 'empty' };
+  const found = (text.match(PAIRS) ?? text.match(DOTTED) ?? text.match(PLAIN))?.[0];
+  if (!found) return { ok: false, reason: /\b\d{1,3}(\.\d{1,3}){3}\b/.test(text) ? 'ip' : 'none' };
+  const hex = found.replace(/[^0-9a-f]/g, '');
+  // アプリに本当の番号を見せない端末が返す、決まった値
+  if (hex === '020000000000') return { ok: false, reason: 'hidden' };
+  const first = parseInt(hex.slice(0, 2), 16);
+  // 全員あて・グループあての番号は、端末の番号ではない
+  if (/^(0{12}|f{12})$/.test(hex) || first & 1) return { ok: false, reason: 'none' };
+  return { ok: true, mac: hex.match(/../g)!.join(':'), hardware: !(first & 2) };
+}
+
+export const macProblem = (reason: 'empty' | 'ip' | 'hidden' | 'none', address: string) => ({
+  empty: `まだ何もコピーされていないようです。設定で「${address}」を長押しして、コピーしてください`,
+  ip: `それは「IPアドレス」です。そのすぐ近くにある「${address}」のほうをコピーしてください`,
+  hidden: `この端末では、その番号は使えません。WiFiの設定に出ている「${address}」をコピーしてください`,
+  none: `コピーした中に、アドレスが見つかりませんでした。「A2:3F:9C:…」のような形の「${address}」をコピーしてください`,
+}[reason]);
