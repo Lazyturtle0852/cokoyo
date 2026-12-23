@@ -118,6 +118,8 @@ export interface ReactionResponse {
 export interface FriendPresence {
   userId: string;
   present: boolean;
+  /** 端末（MACアドレス）をまだ登録していないので、来ていても分からない */
+  noDevice?: true;
   building?: string;
   buildingKey?: BuildingKey;
 }

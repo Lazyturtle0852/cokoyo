@@ -408,10 +408,10 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
     if (user.onboarding_completed_at) fail(409, "already_onboarded", "初回登録は完了しています");
     const body = await c.req.json().catch(() => null);
     const name = validName(body?.displayName);
-    const mac = validMac(body?.mac);
-    const label = validLabel(body?.label);
-    if (repo.findByMac(mac)) fail(409, "mac_taken", "このMACアドレスはすでに登録されています");
-    try { return c.json(toMe(repo.completeUser(user.id, name, mac, label), repo), 201); }
+    // 端末は後回しにできる。mac を送ってきたとき（前の版の画面）は、これまでどおり一緒に登録する
+    const device = body?.mac === undefined ? undefined : { mac: validMac(body.mac), label: validLabel(body?.label) };
+    if (device && repo.findByMac(device.mac)) fail(409, "mac_taken", "このMACアドレスはすでに登録されています");
+    try { return c.json(toMe(repo.completeUser(user.id, name, device), repo), 201); }
     catch (error) { translateMacError(error); }
   });
 
@@ -582,14 +582,19 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
         const shown = present && bestState(f.row, me.id) === "best" && lookup ? lookup : null;
         const label = shown ? buildingLabel(shown) : null;
         const key = shown ? buildingKeyOf(shown) : null;
+        // 端末が未登録なら、来ていても分からない。「いません」と区別して伝える。
+        // かくれんぼ・ブロックでも変えない。外すと、表示が変わったことで隠れた・ブロックされたと分かってしまう。
+        const noDevice = repo.listMacs(f.other.id).length === 0;
         return {
           userId: f.other.user_id,
           present,
+          ...(noDevice ? { noDevice: true as const } : {}),
           ...(label ? { building: label } : {}),
           ...(key ? { buildingKey: key } : {}),
         };
       }),
-      points: { awarded, notice: mine?.status === "unavailable" ? "在校を判定できなかったため、ポイントは入りません" : notice, ...pointsView(repo, me) },
+      points: { awarded, notice: mine?.status === "unavailable" ? "在校を判定できなかったため、ポイントは入りません"
+        : repo.listMacs(me.id).length === 0 ? "端末を登録すると、ポイントが入ります" : notice, ...pointsView(repo, me) },
       reactions,
     };
 

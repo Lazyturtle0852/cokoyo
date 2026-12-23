@@ -219,9 +219,11 @@ function bestState(me: string, other: string): BestState {
 }
 
 // viewer に target の在校を見せてよいか。だめなら「いない」と同じ形で返す（理由は区別しない）
-function visiblePresence(viewer: string, target: string): { present: boolean; building?: string; buildingKey?: BuildingKey } {
+function visiblePresence(viewer: string, target: string): { present: boolean; noDevice?: true; building?: string; buildingKey?: BuildingKey } {
   const c = aggregatePresence(target);
   const u = db.users[target];
+  // かくれんぼ・ブロックでも変えない（表示が変わると、隠れたことが分かってしまう）
+  if (macsOf(target).length === 0 && isFriend(viewer, target)) return { present: false, noDevice: true };
   if (c.presence !== 'present' || u.hidden || blockedEither(viewer, target) || !isFriend(viewer, target)) return { present: false };
   // 建物を出すのはベストフレンド同士のときだけ。本物のバックエンドと同じ条件。
   return isBest(viewer, target) && c.buildingKey
@@ -293,14 +295,15 @@ function completeOnboarding(uid: string, body: Body): MockResult {
   const label = String(body.label ?? '').trim();
   const mac = normalizeMac(body.mac);
   if (!name || name.length > 20) return E(400, 'invalid_name', '表示名は1〜20文字で入力してください');
-  if (!label || label.length > 30) return E(400, 'invalid_label', '端末の名前は1〜30文字で入力してください');
-  if (!validMac(mac)) return E(400, 'invalid_mac', 'MACアドレスの形式が正しくありません');
-  if (macOwner(mac)) return E(409, 'mac_taken', 'このMACアドレスはすでに登録されています');
+  const withDevice = body.mac !== undefined;
+  if (withDevice && (!label || label.length > 30)) return E(400, 'invalid_label', '端末の名前は1〜30文字で入力してください');
+  if (withDevice && !validMac(mac)) return E(400, 'invalid_mac', 'MACアドレスの形式が正しくありません');
+  if (withDevice && macOwner(mac)) return E(409, 'mac_taken', 'このMACアドレスはすでに登録されています');
   const u = db.users[uid];
   if (u.onboarded !== false) return E(409, 'already_onboarded', '初回登録は完了しています');
-  u.name = name; u.mac = mac; u.shareKey = rand('sk_', 8); u.onboarded = true;
+  u.name = name; u.mac = withDevice ? mac : ''; u.shareKey = rand('sk_', 8); u.onboarded = true;
   u.macRegisteredAt = new Date().toISOString();
-  u.macs = [{ id: 1, mac, label, registeredAt: u.macRegisteredAt }];
+  u.macs = withDevice ? [{ id: 1, mac, label, registeredAt: u.macRegisteredAt }] : [];
   return ok(meView(uid), 201);
 }
 
@@ -528,7 +531,7 @@ function check(uid: string) {
   let notice: string | null = null;
 
   if (!present) {
-    notice = c.presence === 'unknown' ? '在校を判定できなかったため、ポイントは入りません' : 'キャンパス外なので、ポイントは入りません';
+    notice = c.presence === 'unknown' ? '在校を判定できなかったため、ポイントは入りません' : !macsOf(uid).length ? '端末を登録すると、ポイントが入ります' : 'キャンパス外なので、ポイントは入りません';
   } else {
     const day = pts.days[t] ?? (pts.days[t] = { baseDone: false, items: [], matched: {} });
     // その日はじめてのときだけ：来校ベース・連続・雨

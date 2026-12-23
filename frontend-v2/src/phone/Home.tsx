@@ -24,7 +24,7 @@ function useNow(ms: number) {
 }
 
 export function Home() {
-  const { me, friends, points, lastCheck: lc, presenceDiff: diff, checking, check, openAddSheet, showToast, run } = useApp();
+  const { me, friends, points, lastCheck: lc, presenceDiff: diff, checking, check, openAddSheet, showToast, run, setTab } = useApp();
   const now = useNow(30 * 1000);
     if (!me || !friends || !points) return null;
 
@@ -33,12 +33,21 @@ export function Home() {
   const unknown = lc?.me.presence === 'unknown';
   const today = points.today;
 
+  // 端末が未登録でも、フレンドの様子は見られる。自分の在校だけは分からない
+  const noDevice = me.macs.length === 0;
+  const openDevices = () => {
+    setTab('settings');
+    window.setTimeout(() => document.getElementById('devices')?.scrollIntoView({ block: 'start' }), 60);
+  };
+
   const kick = lc ? `${when(lc.checkedAt)} に確認` : 'まだ確認していません';
-  const title = !lc ? 'キャンパスにいる？' : unknown ? '在校を判定できません' : present ? 'キャンパスにいます' : 'キャンパス外です';
-  const sub = !lc ? 'ボタンで、あなたとフレンドの様子を確認' : unknown ? '大学側の通信を確認できませんでした。もう一度お試しください' : present ? lc.me.building : 'キャンパスのWiFiにつながっていません';
+  const title = noDevice ? 'まだ端末が未登録です' : !lc ? 'キャンパスにいる？' : unknown ? '在校を判定できません' : present ? 'キャンパスにいます' : 'キャンパス外です';
+  const sub = noDevice ? 'あなたが来ていても、フレンドには伝わりません' : !lc ? 'ボタンで、あなたとフレンドの様子を確認' : unknown ? '大学側の通信を確認できませんでした。もう一度お試しください' : present ? lc.me.building : 'キャンパスのWiFiにつながっていません';
   const minutes = lc ? Math.floor((now - new Date(lc.checkedAt).getTime()) / 60000) : 0;
   const stale = fresh && minutes * 60000 >= STALE_MS;
-  const hint = stale
+  const hint = noDevice
+    ? 'フレンドの様子は、登録の前でも見られます'
+    : stale
     ? `${minutes}分前の確認です。もう一度確認してください`
     : me.hidden
     ? 'かくれんぼ中は来校ポイントだけ入ります（マッチは入りません）'
@@ -76,10 +85,11 @@ export function Home() {
           {me.hidden && <span className="hidechip">かくれんぼ中</span>}
         </div>
         <div className="check-title">{title}<span className="check-sub">{sub}</span></div>
-        <button className="btn btn-primary btn-check" onClick={() => void check()} disabled={checking}>
-          {checking ? '確認しています…' : <>ポイント獲得<span className="btn-sub">（在校確認）</span></>}
+        {noDevice && <button className="btn btn-primary btn-check" onClick={openDevices}>端末を登録する</button>}
+        <button className={`btn btn-check ${noDevice ? 'btn-quiet' : 'btn-primary'}`} onClick={() => void check()} disabled={checking}>
+          {checking ? '確認しています…' : noDevice ? 'フレンドの様子を見る' : <>ポイント獲得<span className="btn-sub">（在校確認）</span></>}
         </button>
-        <p className={`btn-hint${stale ? ' stale' : ''}`}>{hint}</p>
+        <p className={`btn-hint${stale && !noDevice ? ' stale' : ''}`}>{hint}</p>
       </div>
 
       <Section id="home.friends" title="フレンド" aside={lc ? `${when(lc.checkedAt)} 時点・${liveCount}人がキャンパスに${changes ? `（${changes}）` : ''}` : '未確認'}>
@@ -107,7 +117,7 @@ export function Home() {
           } else if (left.has(f.userId)) {
             chip = <span className="chip left">帰った</span>;
           }
-          const meta = !r ? '未確認' : r.present ? (r.building ? `${r.building}にいます` : 'キャンパスにいます') : 'いません';
+          const meta = !r ? '未確認' : r.present ? (r.building ? `${r.building}にいます` : 'キャンパスにいます') : r.noDevice ? '端末が未登録のため分かりません' : 'いません';
           return (
             <div className="friend" key={f.userId}>
               <Avatar userId={f.userId} name={f.displayName} avatar={f.avatar} on={!!r?.present} />
