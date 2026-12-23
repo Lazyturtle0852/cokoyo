@@ -72,8 +72,21 @@ describe("建物に結びついていないアクセスポイントの場所", (
     expect(placeOf({ buildingKey: "kappa", accessPointName: "ap-b-dome-02" })).toBe("kappa");
   });
 
+  it("大学のAPIが返す場所の名前が、すべて COKOYO の場所になる", () => {
+    // GET /areas の buildingKey（2026-12-24）
+    const dtc = ["kappa", "epsilon", "iota", "omicron", "delta", "tau", "mu", "omega", "alpha", "theta", "lambda",
+      "pe-buildings", "sigma", "lounge", "gamma", "nmc", "zeta", "guest", "eta", "nu", "b"];
+    for (const buildingKey of dtc) expect(placeOf({ buildingKey }), buildingKey).toBe(buildingKey === "b" ? "beta" : buildingKey);
+  });
+
+  it("知らない buildingKey でも、アクセスポイントの名前で分かれば場所にする", () => {
+    expect(placeOf({ buildingKey: "gym", accessPointName: "ap-gamma-1f-01" })).toBe("gamma");
+    expect(placeOf({ buildingKey: "toString" })).toBeUndefined();
+  });
+
   it("無ければ、アクセスポイントの名前の頭で当てる", () => {
-    expect(placeOf({ accessPointName: "ap-nmc-2f-03" })).toBe("mu");
+    expect(placeOf({ accessPointName: "ap-nmc-2f-03" })).toBe("nmc");
+    expect(placeOf({ accessPointName: "ap-guest-1f-01" })).toBe("guest");
     expect(placeOf({ accessPointName: "ap-b-dom1-01" })).toBe("beta");
     expect(placeOf({ accessPointName: "ap-b-paper-02" })).toBe("beta");
     expect(placeOf({ accessPointName: "ap-eta-04" })).toBe("eta");

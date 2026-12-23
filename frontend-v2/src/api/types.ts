@@ -364,6 +364,7 @@ export const BUILDING_KEYS = [
   // ここから下は、大学のAPIが建物に結びつけていないアクセスポイントの名前から、COKOYOが当てた場所
   // （バックエンドの src/dtc.ts の AP_PLACES）
   'zeta', 'gamma', 'beta', 'eta', 'nu',
+  'nmc', 'guest',
 ] as const;
 
 export type BuildingKey = (typeof BUILDING_KEYS)[number];
@@ -392,10 +393,14 @@ export const BUILDING_LABELS: Record<BuildingKey, string> = {
   // 大学のAPIの lounge は、鴨池の東の「学生ラウンジ」。学生は「サブウェイ」と呼ぶ
   lounge: '学生ラウンジ（サブウェイ）',
   zeta: 'Ζ館',
-  gamma: 'Γ館',
+  // Γ館は体育館。学生に伝わる名前を先に出す
+  gamma: '体育館（Γ館）',
   beta: 'βヴィレッジ',
   eta: 'Ηヴィレッジ',
   nu: 'νエリア',
+  // 本館から北東に約700m。地図の外なので、端に札だけ出す
+  nmc: '看護医療学部',
+  guest: 'ゲストハウス',
 };
 
 /**
