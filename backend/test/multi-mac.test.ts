@@ -12,7 +12,7 @@ describe("複数MAC", () => {
     const alice = await h.signUp("ゆうき", MAC.alice);
     const bob = await h.signUp("佐藤", MAC.bob);
     await alice.post("/v1/me/macs", { mac: extra[0], label: "Mac" });
-    await bob.post("/v1/friends", { shareKey: alice.shareKey, via: "qr" });
+    await bob.post("/v1/friends", alice.qr());
     await alice.post(`/v1/friends/${bob.userId}/best`);
     await bob.post(`/v1/friends/${alice.userId}/best`);
     h.dtc.set(MAC.alice, { status: "absent" });

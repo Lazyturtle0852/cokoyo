@@ -409,7 +409,7 @@ body.plain .sheet { border-radius: 28px 28px 0 0; padding-bottom: max(22px, env(
 .sheet .lead { font-size: 13px; color: var(--ink-2); margin: 0 0 14px; line-height: 1.6; }
 .sheet .btn { margin-top: 12px; }
 .sheet .note { font-size: 11.5px; color: var(--muted); margin: 10px 0 0; line-height: 1.6; }
-.qr { width: 172px; height: 172px; margin: 0 auto; border-radius: 16px; background: #fff; border: 1px solid var(--line);
+.qr { width: 208px; height: 208px; margin: 0 auto; border-radius: 16px; background: #fff; border: 1px solid var(--line);
       display: flex; align-items: center; justify-content: center; }
 .qr img, .qr canvas { display: block; }
 .qr-fallback { font-size: 11.5px; color: var(--muted); padding: 12px; text-align: center; }

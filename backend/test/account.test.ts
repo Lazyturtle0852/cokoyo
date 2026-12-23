@@ -15,7 +15,7 @@ describe("退会", () => {
     const alice = await h.signUp("ゆうき", MAC.alice);
     const bob = await h.signUp("佐藤", MAC.bob);
     const aliceId = h.repo.findByUserId(alice.userId)!.id;
-    await alice.post("/v1/friends", { shareKey: bob.shareKey, via: "qr" });
+    await alice.post("/v1/friends", bob.qr());
     h.dtc.set(MAC.alice, present("kappa"));
     h.dtc.set(MAC.bob, present("kappa"));
     await alice.post("/v1/checks");

@@ -3,7 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { routePath } from "hono/route";
 import type {
-  AddFriendResponse, AdminLogsResponse, AdminSessionResponse, AdminStatsResponse, BestResponse, BestState, BlockResponse, BuildingKey, CheckResponse,
+  AddFriendResponse, FriendQrResponse, AdminLogsResponse, AdminSessionResponse, AdminStatsResponse, BestResponse, BestState, BlockResponse, BuildingKey, CheckResponse,
   DebugDbResponse, FeedbackResponse, InviteResponse, Suggestion, SuggestionsResponse, FriendsResponse, Me, PointItem, PointsResponse, Reaction, ReactionResponse,
   GreetResponse, GreetingsResponse, InsightsResponse, MacAddressView, PushKeyResponse, SlimeColor, UserRef,
 } from "../../shared/app-types.js";
@@ -12,6 +12,7 @@ import { config } from "./config.js";
 import type { AdminAuth } from "./admin.js";
 import { newSecret, type GoogleProvider } from "./auth.js";
 import type { DtcClient, Lookup } from "./dtc.js";
+import { createFriendQr } from "./friendQr.js";
 import { fail } from "./lib/errors.js";
 import { maskMac, normalizeMac } from "./lib/mac.js";
 import { jstDate, sleep } from "./lib/time.js";
@@ -275,6 +276,7 @@ function toClientOps(input: unknown, routeOf: (method: string, path: string) => 
 export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider | null, admin: AdminAuth, push: PushSender) {
   const app = new Hono();
   const insights = createInsights(repo.database());
+  const friendQr = createFriendQr(repo);
 
   const requireAdmin = (c: Parameters<typeof getCookie>[0]) => {
     if (!admin.enabled) fail(503, "admin_unavailable", "管理用パスワードが設定されていません");
@@ -681,13 +683,18 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
     return c.json(response);
   });
 
+  /** 目の前の相手に見せるQRに入れる合言葉。短い時間で切れるので、画面が開いている間は取り直す。 */
+  app.get("/v1/me/friend-qr", (c) => {
+    const response: FriendQrResponse = friendQr.issue(requireUser(c, repo));
+    c.header("Cache-Control", "no-store");
+    return c.json(response);
+  });
+
   app.post("/v1/friends", async (c) => {
     const me = requireUser(c, repo);
     const body = await c.req.json().catch(() => null);
-    // QRは対面での追加。リンク・共有キーは承認待ち。
+    // 対面のQRだけ、すぐフレンドになる。リンク・共有キーは承認待ち。
     if (body?.via === "mac" || body?.mac !== undefined) fail(400, "unsupported_friend_method", "MACでのフレンド検索は終了しました");
-    const via = body?.via === "qr" ? "qr" : "link";
-
     // 「知り合いかも」からは共有キーを渡せないので、userId で申請する（link と同じ承認待ち）。
     const other = body?.via === "suggestion"
       ? (typeof body?.userId === "string" ? repo.findByUserId(body.userId) : undefined)
@@ -696,6 +703,9 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
       if (body?.via === "suggestion") fail(404, "user_not_found", "この相手は見つかりません");
       fail(404, "share_key_not_found", "この共有キーの相手が見つかりません");
     }
+    // 共有キーは招待リンクにも載っているので、via: "qr" の申告だけでは信じない。
+    // 本人がいま開いているQRの合言葉が付いているときだけ対面とみなし、無い・切れているものは申請にする。
+    const via = body?.via === "qr" && friendQr.verify(other, body?.qrToken) ? "qr" : "link";
     if (other.id === me.id) fail(400, "self", "自分のキーです");
     if (repo.isBlocking(me.id, other.id)) {
       fail(409, "blocked_by_you", "ブロック中の相手です。先にブロックを解除してください");

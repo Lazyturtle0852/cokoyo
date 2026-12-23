@@ -41,11 +41,11 @@ describe("招待の相手を調べる", () => {
     expect((await alice.get(`/v1/invites/${alice.shareKey}`)).status).toBe(400);
     expect((await alice.get("/v1/invites/sk_nothere0000")).status).toBe(404);
 
-    await alice.post("/v1/friends", { shareKey: bob.shareKey, via: "qr" });
+    await alice.post("/v1/friends", bob.qr());
     await alice.post(`/v1/friends/${bob.userId}/block`);
     expect((await alice.get(`/v1/invites/${bob.shareKey}`)).status).toBe(409);
 
-    await carol.post("/v1/friends", { shareKey: alice.shareKey, via: "qr" });
+    await carol.post("/v1/friends", alice.qr());
     await carol.post(`/v1/friends/${alice.userId}/block`);
     const fromBlocked = await alice.get(`/v1/invites/${carol.shareKey}`);
     expect(fromBlocked.status).toBe(200);

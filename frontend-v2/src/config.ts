@@ -2,6 +2,7 @@
 //
 // バックエンドのURLは次の順で決まる。どれもなければ、ブラウザの中の模擬バックエンドを使う。
 //   1. ページのURLの ?api=<URL>        例）http://localhost:5173/?api=http://localhost:8080
+//      手元（開発サーバーか localhost）でだけ効く。本番の接続先は、ビルドで決めたものから変えない。
 //   2. 環境変数 VITE_API_BASE_URL       例）app/.env.local に VITE_API_BASE_URL=http://localhost:8080
 //
 // 外枠は2種類ある。
@@ -14,8 +15,13 @@ const query = (name: string) => {
   try { return new URLSearchParams(window.location.search).get(name) ?? ''; } catch { return ''; }
 };
 
+const isLocalPage = () => {
+  try { return ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname); } catch { return false; }
+};
+const apiFromUrl = import.meta.env.DEV || isLocalPage() ? query('api') : '';
+
 export const config = {
-  apiBaseUrl: query('api') || import.meta.env.VITE_API_BASE_URL || '',
+  apiBaseUrl: apiFromUrl || import.meta.env.VITE_API_BASE_URL || '',
 };
 
 /**
@@ -35,6 +41,18 @@ export const shareLink = (shareKey: string) => {
     url.searchParams.set('openExternalBrowser', '1');
     return url.toString();
   } catch { return `?add=${shareKey}&openExternalBrowser=1`; }
+};
+
+/**
+ * 目の前の相手に見せるQR。招待リンクに、短い時間だけ有効な合言葉（t）を付ける。
+ * アプリのカメラで読むと、すぐフレンドになる。標準のカメラで開いたときは、ふつうの招待リンクと同じ。
+ */
+export const meetLink = (shareKey: string, token: string) => {
+  try {
+    const url = new URL(shareLink(shareKey));
+    url.searchParams.set('t', token);
+    return url.toString();
+  } catch { return `${shareLink(shareKey)}&t=${token}`; }
 };
 
 /**

@@ -8,7 +8,7 @@ type Person = Awaited<ReturnType<Harness["signUp"]>>;
 const mac = (n: number) => `aa00000000${String(n).padStart(2, "0")}`;
 
 /** 2人をフレンドにする（QRで即成立） */
-const befriend = (a: Person, b: Person) => a.post("/v1/friends", { shareKey: b.shareKey, via: "qr" });
+const befriend = (a: Person, b: Person) => a.post("/v1/friends", b.qr());
 
 /** お互いにベストフレンドにする */
 const makeBest = async (a: Person, b: Person) => {

@@ -10,7 +10,7 @@ describe("在校の見え方", () => {
     const h = createHarness();
     const alice = await h.signUp("ゆうき", MAC.alice);
     const bob = await h.signUp("佐藤", MAC.bob);
-    await alice.post("/v1/friends", { shareKey: bob.shareKey, via: "qr" });
+    await alice.post("/v1/friends", bob.qr());
     h.dtc.set(MAC.alice, present("kappa"));
     h.dtc.set(MAC.bob, present("iota"));
 
@@ -41,7 +41,7 @@ describe("在校の見え方", () => {
     const blocker = await h.signUp("伊藤", MAC.carol);
 
     for (const f of [hider, blocker]) {
-      await alice.post("/v1/friends", { shareKey: f.shareKey, via: "qr" });
+      await alice.post("/v1/friends", f.qr());
       await alice.post(`/v1/friends/${f.userId}/best`);
       await f.post(`/v1/friends/${alice.userId}/best`);
     }
@@ -66,7 +66,7 @@ describe("在校の見え方", () => {
     const h = createHarness();
     const alice = await h.signUp("ゆうき", MAC.alice);
     const bob = await h.signUp("佐藤", MAC.bob);
-    await alice.post("/v1/friends", { shareKey: bob.shareKey, via: "qr" });
+    await alice.post("/v1/friends", bob.qr());
     await alice.post(`/v1/friends/${bob.userId}/block`);
 
     expect((await check(h, alice)).friends).toHaveLength(0);
@@ -114,7 +114,7 @@ describe("ポイント", () => {
     const h = createHarness();
     const alice = await h.signUp("ゆうき", MAC.alice);
     const bob = await h.signUp("佐藤", MAC.bob);
-    await alice.post("/v1/friends", { shareKey: bob.shareKey, via: "qr" });
+    await alice.post("/v1/friends", bob.qr());
     h.dtc.set(MAC.alice, present("kappa"));
     h.dtc.set(MAC.bob, present("iota"));
 
@@ -130,7 +130,7 @@ describe("ポイント", () => {
     const h = createHarness();
     const alice = await h.signUp("ゆうき", MAC.alice);
     const bob = await h.signUp("佐藤", MAC.bob);
-    await alice.post("/v1/friends", { shareKey: bob.shareKey, via: "qr" });
+    await alice.post("/v1/friends", bob.qr());
     await alice.patch("/v1/me", { hidden: true });
     h.dtc.set(MAC.alice, present("kappa"));
     h.dtc.set(MAC.bob, present("iota"));
@@ -148,7 +148,7 @@ describe("ポイント", () => {
     for (let i = 0; i < 12; i++) {
       const mac = `aa00000000${String(i).padStart(2, "0")}`;
       const friend = await h.signUp(`友${i}`, mac);
-      await alice.post("/v1/friends", { shareKey: friend.shareKey, via: "qr" });
+      await alice.post("/v1/friends", friend.qr());
       h.dtc.set(mac, present("iota"));
     }
 

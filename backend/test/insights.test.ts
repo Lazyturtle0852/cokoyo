@@ -19,7 +19,7 @@ describe("運営者向けの分析", () => {
     const bob = await h.signUp("佐藤", MAC.bob);
     await h.signUp("田中", MAC.carol);
     h.repo.findOrCreateGoogleUser("sub-only-login", "onlylogin@keio.jp"); // ログインだけで止まった人
-    await alice.post("/v1/friends", { shareKey: bob.shareKey, via: "qr" });
+    await alice.post("/v1/friends", bob.qr());
     h.dtc.set(MAC.alice, present("kappa"));
     await alice.post("/v1/checks");
     await bob.post("/v1/checks"); // キャンパス外

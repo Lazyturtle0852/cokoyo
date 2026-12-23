@@ -32,7 +32,7 @@ describe("フレンド追加", () => {
     const alice = await h.signUp("ゆうき", MAC.alice);
     const bob = await h.signUp("佐藤", MAC.bob);
 
-    const qr = await alice.post("/v1/friends", { shareKey: bob.shareKey, via: "qr" });
+    const qr = await alice.post("/v1/friends", bob.qr());
     expect(qr.status).toBe(201);
     expect((await h.json<AddFriendResponse>(qr)).status).toBe("friends");
 
@@ -74,7 +74,7 @@ describe("フレンド追加", () => {
   it("自分のキー・存在しないキーは弾く", async () => {
     const h = createHarness();
     const alice = await h.signUp("ゆうき", MAC.alice);
-    expect((await alice.post("/v1/friends", { shareKey: alice.shareKey, via: "qr" })).status).toBe(400);
+    expect((await alice.post("/v1/friends", alice.qr())).status).toBe(400);
     expect((await alice.post("/v1/friends", { shareKey: "sk_nope", via: "qr" })).status).toBe(404);
   });
 
@@ -85,7 +85,7 @@ describe("フレンド追加", () => {
     // フレンドにはならずにブロックだけしておく（already_friends と混ざらないように）
     await bob.post(`/v1/friends/${alice.userId}/block`);
 
-    const res = await alice.post("/v1/friends", { shareKey: bob.shareKey, via: "qr" });
+    const res = await alice.post("/v1/friends", bob.qr());
     // ブロックされていない場合の link 申請と同じ 202
     expect(res.status).toBe(202);
     expect((await h.json<AddFriendResponse>(res)).status).toBe("requested");
@@ -100,7 +100,7 @@ describe("ベストフレンド", () => {
     const h = createHarness();
     const alice = await h.signUp("ゆうき", MAC.alice);
     const bob = await h.signUp("佐藤", MAC.bob);
-    await alice.post("/v1/friends", { shareKey: bob.shareKey, via: "qr" });
+    await alice.post("/v1/friends", bob.qr());
 
     expect((await h.json<{ best: string }>(await alice.post(`/v1/friends/${bob.userId}/best`))).best)
       .toBe("outgoing");
@@ -114,7 +114,7 @@ describe("ベストフレンド", () => {
     const h = createHarness();
     const alice = await h.signUp("ゆうき", MAC.alice);
     const bob = await h.signUp("佐藤", MAC.bob);
-    await alice.post("/v1/friends", { shareKey: bob.shareKey, via: "qr" });
+    await alice.post("/v1/friends", bob.qr());
     await alice.post(`/v1/friends/${bob.userId}/best`);
     await bob.post(`/v1/friends/${alice.userId}/best`);
 
@@ -128,7 +128,7 @@ describe("ブロック", () => {
     const h = createHarness();
     const alice = await h.signUp("ゆうき", MAC.alice);
     const bob = await h.signUp("佐藤", MAC.bob);
-    await alice.post("/v1/friends", { shareKey: bob.shareKey, via: "qr" });
+    await alice.post("/v1/friends", bob.qr());
     await alice.post(`/v1/friends/${bob.userId}/best`);
     await bob.post(`/v1/friends/${alice.userId}/best`);
 
@@ -184,7 +184,7 @@ describe("QRは、申請が残っていてもその場でフレンドにする",
     expect(requested.status).toBe(202);
 
     // そのうえで目の前で bob のQRを読み取る
-    const scanned = await alice.post("/v1/friends", { shareKey: bob.shareKey, via: "qr" });
+    const scanned = await alice.post("/v1/friends", bob.qr());
     expect(scanned.status).toBe(201);
     expect((await h.json<{ status: string }>(scanned)).status).toBe("friends");
 
@@ -203,7 +203,7 @@ describe("QRは、申請が残っていてもその場でフレンドにする",
     const bob = await h.signUp("佐藤", MAC.bob);
     await bob.post("/v1/friends", { shareKey: alice.shareKey, via: "link" });
 
-    expect((await alice.post("/v1/friends", { shareKey: bob.shareKey, via: "qr" })).status).toBe(201);
+    expect((await alice.post("/v1/friends", bob.qr())).status).toBe(201);
     const list = await h.json<FriendsResponse>(await bob.get("/v1/friends"));
     expect(list.friends).toHaveLength(1);
     expect(list.requests.outgoing).toHaveLength(0);

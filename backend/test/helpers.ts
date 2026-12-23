@@ -3,6 +3,7 @@ import { createApp } from "../src/app.js";
 import { openDb } from "../src/db.js";
 import type { DtcClient, Lookup } from "../src/dtc.js";
 import type { PushMessage, PushSender } from "../src/push.js";
+import { createFriendQr } from "../src/friendQr.js";
 import { createRepo } from "../src/repo.js";
 import { newSecret } from "../src/auth.js";
 
@@ -73,6 +74,8 @@ export function createHarness() {
     return {
       ...me,
       mac,
+      /** この人がいま見せているQRを、アプリのカメラで読んだときに送る中身 */
+      qr: () => ({ shareKey: me.shareKey, via: "qr", qrToken: createFriendQr(repo).issue(user).token }),
       get: (p: string) => call(p, { token: me.sessionToken }),
       post: (p: string, body?: unknown) =>
         call(p, { method: "POST", token: me.sessionToken, body: body ? JSON.stringify(body) : undefined }),

@@ -32,7 +32,7 @@ describe("/v1/debug/db", () => {
     const alice = await h.signUp("ゆうき", MAC.alice);
     const bob = await h.signUp("佐藤", MAC.bob);
     await h.signUp("知らない人", MAC.carol); // 誰ともフレンドではない
-    await alice.post("/v1/friends", { shareKey: bob.shareKey, via: "qr" });
+    await alice.post("/v1/friends", bob.qr());
 
     const dump = await h.json<DebugDbResponse>(await (await h.adminLogin())("/v1/debug/db"));
 

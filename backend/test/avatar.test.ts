@@ -9,7 +9,7 @@ describe("アイコンの写真", () => {
     const h = createHarness();
     const alice = await h.signUp("ゆうき", MAC.alice);
     const bob = await h.signUp("佐藤", MAC.bob);
-    await bob.post("/v1/friends", { shareKey: alice.shareKey, via: "qr" });
+    await bob.post("/v1/friends", alice.qr());
 
     const saved = await h.json<Me>(await h.call("/v1/me/avatar", {
       method: "PUT", token: alice.sessionToken, body: JSON.stringify({ image: PNG }),
