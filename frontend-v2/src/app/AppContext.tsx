@@ -8,7 +8,7 @@ import { api, ApiError, callLog, rememberLoginEmail } from '../api/client';
 import type { CheckResponse, FriendsResponse, Greeting, InviteResponse, Me, PointsResponse } from '../api/types';
 import { createCampusField, setSlimeColors, type CampusField } from '../field/campusField';
 import { clearPendingInvite, pendingInvite, takeInviteFromUrl } from './invite';
-import { resyncPush } from './push';
+import { onOpenFriends, resyncPush, takeOpenFriends } from './push';
 import { isToday } from '../phone/ui';
 
 export type View = 'loading' | 'login' | 'onboarding' | 'app' | 'error';
@@ -140,12 +140,14 @@ const names = (list: string[]) => (list.length > 2 ? `${list.slice(0, 2).join('�
 
 // 招待リンクで開かれたなら、URLからキーを預かる（表示の前に一度だけ）
 takeInviteFromUrl();
+// フレンド申請の通知から開かれたなら、最初にフレンドの画面を出す
+const openFriendsFirst = takeOpenFriends();
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [view, setView] = useState<View>('loading');
   const [initialDisplayName, setInitialDisplayName] = useState('');
   const [error, setError] = useState('');
-  const [tab, setTabState] = useState<Tab>('home');
+  const [tab, setTabState] = useState<Tab>(openFriendsFirst ? 'friends' : 'home');
   const [me, setMe] = useState<Me | null>(null);
   const [friends, setFriends] = useState<FriendsResponse | null>(null);
   const [points, setPoints] = useState<PointsResponse | null>(null);
@@ -241,6 +243,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [goLogin, showToast]);
 
   const reloadFriends = useCallback(async (silent = false) => { setFriends(await api.getFriends(silent)); }, []);
+
+  // 開いたままのときに、フレンド申請の通知が押された
+  useEffect(() => {
+    if (view !== 'app') return;
+    return onOpenFriends(() => {
+      setMapOpen(false);
+      setTabState('friends');
+      void reloadFriends(true).catch(() => { /* 次に開いたときに取り直す */ });
+    });
+  }, [view, reloadFriends]);
 
   // ---------------------------------------------------------------
   // 招待リンク（?add=<共有キー>）で開かれたとき

@@ -1,4 +1,4 @@
-// プッシュ通知（この端末に「YO！された」を知らせる）
+// プッシュ通知（この端末に「YO！された」「フレンド申請が届いた」を知らせる）
 //
 // iPhone は、ホーム画面に追加したアプリとして開いたときだけ通知を使える（iOS 16.4 以降）。
 // Safari のタブのままでは PushManager が無い。
@@ -98,4 +98,29 @@ export async function resyncPush(userId: string): Promise<void> {
     }
     await api.subscribePush(toBody(sub));
   } catch { /* 次に開いたときにまた試す */ }
+}
+
+// ---------------------------------------------------------------
+// 通知を押したときに出す画面（?open=friends）
+// ---------------------------------------------------------------
+const wantsFriends = (url: string) => { try { return new URL(url).searchParams.get('open') === 'friends'; } catch { return false; } };
+
+/** フレンドの画面を出すために開かれたか。印は一度見たらURLから消す（読み込み直しで繰り返さないように） */
+export function takeOpenFriends(): boolean {
+  if (!wantsFriends(window.location.href)) return false;
+  const url = new URL(window.location.href);
+  url.searchParams.delete('open');
+  window.history.replaceState(window.history.state, '', url);
+  return true;
+}
+
+/** もう開いているときに通知が押されたら呼ぶ。返り値で解除する */
+export function onOpenFriends(fn: () => void): () => void {
+  if (!('serviceWorker' in navigator)) return () => {};
+  const listen = (e: MessageEvent) => {
+    const msg = e.data as { type?: unknown; url?: unknown } | null;
+    if (msg?.type === 'open' && typeof msg.url === 'string' && wantsFriends(msg.url)) fn();
+  };
+  navigator.serviceWorker.addEventListener('message', listen);
+  return () => navigator.serviceWorker.removeEventListener('message', listen);
 }

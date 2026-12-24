@@ -3,7 +3,7 @@
 // ねらいは3つだけ。
 //   1. Android の Chrome に「アプリとして追加できる」と認めてもらう（fetch を見ている必要がある）
 //   2. 電波が切れているときに、前に開けた画面だけでも出す
-//   3. プッシュ通知（YO！された）を出す
+//   3. プッシュ通知（YO！された・フレンド申請が届いた）を出す
 //
 // 中身は必ずネットワークを先に見る（network first）。更新をすぐ反映したいので、
 // 表示に使うのは通信できなかったときの控えだけ。APIの返事は控えない。
@@ -19,7 +19,7 @@ self.addEventListener('activate', (e) => {
   })());
 });
 
-// プッシュ通知（YO！された）。中身はバックエンドの src/push.ts の PushMessage
+// プッシュ通知（YO！された・フレンド申請が届いた）。中身はバックエンドの src/push.ts の PushMessage
 self.addEventListener('push', (e) => {
   let msg = {};
   try { msg = e.data ? e.data.json() : {}; } catch { /* 読めない中身は既定の文で出す */ }
@@ -38,7 +38,8 @@ self.addEventListener('notificationclick', (e) => {
   e.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const open = wins.find((w) => w.url.startsWith(self.registration.scope));
-    if (open) return open.focus();
+    // もう開いているときは読み込み直さず、どの画面を出すかだけ伝える（受け取るのは src/app/push.ts）
+    if (open) { open.postMessage({ type: 'open', url }); return open.focus(); }
     return self.clients.openWindow(url);
   })());
 });

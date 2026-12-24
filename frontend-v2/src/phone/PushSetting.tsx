@@ -1,4 +1,4 @@
-// 設定の「通知」：YO！が届いたら、この端末に知らせる
+// 設定の「通知」：YO！やフレンド申請が届いたら、この端末に知らせる
 
 import { useEffect, useState } from 'react';
 import { useApp } from '../app/AppContext';
@@ -48,10 +48,9 @@ export function PushSetting() {
     <div className="card">
       <div className="kv">
         <div>
-          <div className="k">YO！されたら知らせる</div>
+          <div className="k">YO！とフレンド申請を知らせる</div>
           <div className="row-note">
-            フレンドがあなたにYO！したら、この端末に通知します。
-            同じ人からは30分に1回までです。通知にはフレンドの表示名が出るので、ロック画面で周りの人にも見えることがあります。
+            YO！の通知には、フレンドの名前がロック画面に出ます。申請の通知には、名前は出ません。
           </div>
         </div>
         {support === 'ok' && (

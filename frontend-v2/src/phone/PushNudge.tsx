@@ -40,7 +40,7 @@ export function PushNudge({ friend }: { friend: string }) {
   return jp(
     <div className="card nudge" role="note">
       <p className="nudge-title">{friend}さんのYO！に、すぐ気づけるように</p>
-      <p className="row-note">フレンドがキャンパスからYO！したときだけ知らせます。ロック画面にフレンドの名前が出るので、自分の端末でだけオンにしてください。</p>
+      <p className="row-note">知らせるのは、フレンドにYO！されたときと、フレンド申請が届いたときだけです。YO！のときはロック画面にフレンドの名前が出るので、自分の端末でだけオンにしてください。</p>
       <div className="inline-actions">
         <button className="mini-btn primary" onClick={() => void turnOn()} disabled={busy}>通知をオンにする</button>
         <button className="mini-btn" onClick={rest}>あとで</button>

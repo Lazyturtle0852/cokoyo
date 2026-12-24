@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
@@ -58,6 +59,19 @@ const GREET = {
   QUIET_MS: 30 * 60 * 1000,
   /** 届いた YO！を見せる長さ。これより古いものは、もうキャンパスにいないかもしれないので出さない */
   SHOW_MS: 3 * 60 * 60 * 1000,
+} as const;
+
+const REQUEST_PUSH = {
+  /** 申請してから鳴らすまで。間違えてすぐ取り消した申請や、いたずらの出し入れでは鳴らさない */
+  DELAY_MS: 60 * 1000,
+  /** 同じ相手への申請は、出し直しても、この間は1回しか鳴らさない */
+  PAIR_MS: 30 * 24 * 60 * 60 * 1000,
+  /** 1人が受け取る・1人が鳴らせる回数の上限と、その数え方の長さ（アプリの中には、超えても出る） */
+  DAY_MS: 24 * 60 * 60 * 1000,
+  MAX_RECEIVED: 10,
+  MAX_SENT: 20,
+  /** 翌日でも意味がある知らせなので、YO！より長く届け直す（秒） */
+  TTL: 24 * 60 * 60,
 } as const;
 
 function validPush(body: unknown): { endpoint: string; p256dh: string; auth: string } {
@@ -696,6 +710,49 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
     return c.json(response);
   });
 
+  /**
+   * フレンド申請が届いたことを、受け手の端末に知らせる。
+   * 申請は知らない人からも届くので、ロック画面に出る文には、送った人の表示名（自由に付けられる）を入れない。
+   *
+   * 少し待ってから、申請がまだ残っていて、ブロックもされていないときだけ鳴らす。
+   * 退会して登録し直しても回数が戻らないよう、送り手は利用者番号でなく Google アカウントで数える
+   * （そのままは持たず、起動ごとに変わる合言葉を混ぜた値にする）。記録はメモリの中だけに置く。
+   */
+  const requestPushSalt = newSecret();
+  let requestPushes: Array<{ from: string; to: number; at: number; rang: boolean }> = [];
+  const notifyRequest = (from: User, to: User) => {
+    const now = Date.now();
+    const key = createHmac("sha256", requestPushSalt).update(from.google_sub).digest("base64url");
+    requestPushes = requestPushes.filter((p) => now - p.at < REQUEST_PUSH.PAIR_MS);
+    if (requestPushes.some((p) => p.from === key && p.to === to.id)) return;
+    if (requestPushes.filter((p) => p.from === key && now - p.at < REQUEST_PUSH.DAY_MS).length >= REQUEST_PUSH.MAX_SENT) return;
+    const entry = { from: key, to: to.id, at: now, rang: false };
+    requestPushes.push(entry);
+    setTimeout(() => {
+      try {
+        const row = repo.getFriendship(from.id, to.id);
+        if (row?.status !== "pending" || row.requested_by !== from.id) {
+          // 取り消された・もうフレンドになった。鳴らしていないので、次に申請したときは知らせてよい
+          requestPushes = requestPushes.filter((p) => p !== entry);
+          return;
+        }
+        if (repo.isBlocking(to.id, from.id)) return;
+        const rang = requestPushes.filter((p) => p.rang && p.to === to.id && Date.now() - p.at < REQUEST_PUSH.DAY_MS).length;
+        if (rang >= REQUEST_PUSH.MAX_RECEIVED) return;
+        entry.rang = true;
+        void push.send(to.id, {
+          title: "フレンド申請が届きました",
+          body: "だれから届いたか、アプリで見てみましょう。",
+          url: "/?open=friends",
+          tag: "friend-request",
+          ttl: REQUEST_PUSH.TTL,
+        }).catch(() => { /* 通知が届かなくても、アプリの中には出る */ });
+      } catch (e) {
+        console.error("friend request push failed:", e instanceof Error ? e.name : "unknown");
+      }
+    }, REQUEST_PUSH.DELAY_MS).unref();
+  };
+
   app.post("/v1/friends", async (c) => {
     const me = requireUser(c, repo);
     const body = await c.req.json().catch(() => null);
@@ -755,6 +812,8 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
     }
 
     const requestId = repo.createRequest(me.id, other.id).request_id ?? "";
+    // ブロックされているかは、鳴らす直前に見る（ここで分けると、返事の速さや回数の減り方で分かってしまう）
+    notifyRequest(me, other);
     const response: AddFriendResponse = { status: "requested", requestId, user: toRef(other) };
     return c.json(response, 202);
   });

@@ -500,7 +500,7 @@ table.dbt-table td.num { text-align: right; }
 .pname { font-weight: 600; margin-right: 6px; }
 .rel { font-size: 10.5px; font-weight: 600; color: var(--muted); background: var(--line-soft); padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
 .rel.me { color: var(--brand-dark); background: var(--brand-tint); }
-.swbtn { border: none; background: none; padding: 0; cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.swbtn { flex: none; white-space: nowrap; border: none; background: none; padding: 0; cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
 .swbtn .switch.on { background: var(--live); }
 .swbtn .switch.hide.on { background: var(--best); }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

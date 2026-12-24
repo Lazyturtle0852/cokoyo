@@ -4,8 +4,11 @@ export type MacRead =
   | { ok: true; mac: string; /** スマホ本体のアドレスらしい（WiFiごとの番号ではなさそう） */ hardware: boolean }
   | { ok: false; reason: 'empty' | 'ip' | 'hidden' | 'none' };
 
-/** 「:」か「-」で2字ずつ区切った形。前後に文があっても見つける */
-const PAIRS = /(?<![0-9a-f:-])[0-9a-f]{2}([:-])[0-9a-f]{2}(?:\1[0-9a-f]{2}){4}(?![0-9a-f:-])/;
+/**
+ * 「:」か「-」で2字ずつ区切った形。前後に文があっても見つける（番号は1つめの括弧）。
+ * 後読み (?<! ) は使わない。iOS 16.3 以前では、書いてあるだけでアプリ全体が動かなくなる。
+ */
+const PAIRS = /(?:^|[^0-9a-f:-])([0-9a-f]{2}([:-])[0-9a-f]{2}(?:\2[0-9a-f]{2}){4})(?![0-9a-f:-])/;
 /**
  * それ以外の書き方（区切りなし・空白・点）は、貼り付けたものが全部それだけで、a〜f の字を含むときだけ。
  * 12桁の数字（個人番号など）や、URL の中の英数字を、アドレスと間違えて送らないため。
@@ -17,7 +20,7 @@ export function readMac(input: string): MacRead {
   const text = input.normalize('NFKC').toLowerCase().replace(/[‐‑–—−]/g, '-');
   if (!text.trim()) return { ok: false, reason: 'empty' };
   const whole = text.trim();
-  const found = text.match(PAIRS)?.[0] ?? (LOOSE.test(whole) && /[a-f]/.test(whole) ? whole : undefined);
+  const found = text.match(PAIRS)?.[1] ?? (LOOSE.test(whole) && /[a-f]/.test(whole) ? whole : undefined);
   if (!found) return { ok: false, reason: /\b\d{1,3}(\.\d{1,3}){3}\b/.test(text) ? 'ip' : 'none' };
   const hex = found.replace(/[^0-9a-f]/g, '');
   // アプリに本当の番号を見せない端末が返す、決まった値
