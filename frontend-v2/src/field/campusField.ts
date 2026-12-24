@@ -478,15 +478,29 @@ export function colorOf(id: string) {
   return COLORS[h % COLORS.length];
 }
 
+/**
+ * ドット絵を、字（色）ごとに1つの形へまとめる。
+ * 1マスずつ四角を置くと1匹で200個ほどになり、人数が増えると重い。
+ */
+function shapes(rows: string[], ox = 0, oy = 0): Record<string, string> {
+  const paths: Record<string, string> = {};
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length;) {
+      const ch = row[x];
+      let n = 1;
+      while (row[x + n] === ch) n++;
+      if (ch !== '.') paths[ch] = `${paths[ch] ?? ''}M${x + ox} ${y + oy}h${n}v1h-${n}z`;
+      x += n;
+    }
+  });
+  return paths;
+}
+
 function spriteSvg(rows: string[], fill: Record<string, string>, extraClass = '') {
-  let open = '';
-  let rest = '';
-  rows.forEach((row, y) => [...row].forEach((ch, x) => {
-    if (ch === '.') return;
-    const r = `<rect x="${x}" y="${y}" width="1" height="1"`;
-    if (ch === 'e') open += `${r} fill="${fill.o}"/>`;
-    else rest += `${r} fill="${fill[ch]}"${ch === 'p' ? ' opacity=".75"' : ''}/>`;
-  }));
+  const paths = shapes(rows);
+  const path = (ch: string) => `<path d="${paths[ch]}" fill="${fill[ch === 'e' ? 'o' : ch]}"${ch === 'p' ? ' opacity=".75"' : ''}/>`;
+  const open = paths.e ? path('e') : '';
+  const rest = Object.keys(paths).filter((ch) => ch !== 'e').map(path).join('');
   // まばたき用：目を閉じたときは、目の下の段だけ残す
   const closed = `<rect x="8" y="5" width="1" height="1" fill="${fill.o}"/><rect x="11" y="5" width="1" height="1" fill="${fill.o}"/>
     <rect x="8" y="4" width="1" height="1" fill="${fill.b}"/><rect x="11" y="4" width="1" height="1" fill="${fill.b}"/>`;
@@ -517,6 +531,10 @@ const SCAR = `<path d="M4.75 7.6H7.8M5.4 6.95V8.25M6.2 6.95V8.25M7.05 6.95V8.25"
 const overlay = (rows: string[], ox: number, oy: number, fill: Record<string, string>) =>
   rows.map((row, y) => [...row].map((ch, x) => (fill[ch]
     ? `<rect x="${x + ox}" y="${y + oy}" width="1" height="1" fill="${fill[ch]}"/>` : '')).join('')).join('');
+
+/** overlay と同じ絵を、色ごとにまとめて描く（回したり、1マスずつ直したりしないもの用） */
+const merged = (rows: string[], ox: number, oy: number, fill: Record<string, string>) =>
+  Object.entries(shapes(rows, ox, oy)).map(([ch, d]) => (fill[ch] ? `<path d="${d}" fill="${fill[ch]}"/>` : '')).join('');
 
 /**
  * 頭の左上に、左へ27°傾いて刺さったネジ（ドットを回して描く）。マイナス溝の頭に、ネジ山の軸。
@@ -556,8 +574,8 @@ const SCARF = [
   '..gG..........',
   '..gG..........',
 ];
-const santaSvg = overlay(SANTA_HAT, 0, -6, { o: '#2E2A45', r: '#E5484D', l: '#F47C7C', w: '#FFFFFF' })
-  + overlay(SCARF, 0, 8, { g: '#2F8F57', G: '#FFFFFF' });
+const santaSvg = merged(SANTA_HAT, 0, -6, { o: '#2E2A45', r: '#E5484D', l: '#F47C7C', w: '#FFFFFF' })
+  + merged(SCARF, 0, 8, { g: '#2F8F57', G: '#FFFFFF' });
 
 /** かくれんぼのおばけ：トナカイの角と赤い鼻 */
 const ANTLERS = [
@@ -566,7 +584,7 @@ const ANTLERS = [
   '..aaa....aaa..',
   '...aa....aa...',
 ];
-const reindeerSvg = overlay(ANTLERS, 0, -4, { a: '#8A5A3C' })
+const reindeerSvg = merged(ANTLERS, 0, -4, { a: '#8A5A3C' })
   + '<rect x="9" y="6" width="2" height="1.6" fill="#E5484D"/><rect x="9" y="6" width=".8" height=".7" fill="#FFB3B3"/>';
 
 /** 頭の外へはみ出す飾りを、ドット絵の svg に重ねる */
@@ -600,7 +618,7 @@ const HAT = [
   'kk..........kk',
 ];
 /** 帽子は頭の上にかぶせる（下から2行目のつばが、頭のふちに重なる） */
-const hatSvg = (band: string) => overlay(HAT, 0, -(HAT.length - 2),
+const hatSvg = (band: string) => merged(HAT, 0, -(HAT.length - 2),
   { k: '#3A2A24', l: '#5A4238', K: '#5A4238', c: band, B: shade(band, 0.35) });
 
 export const ghostSvg = (hatBand?: string, event: FieldEvent | null = hatBand ? 'halloween' : null) => {
@@ -639,6 +657,11 @@ const HEART = ['.hh.hh.', 'hhhhhhh', 'hhhhhhh', '.hhhhh.', '..hhh..', '...h...']
 const heartSvg = (fill: string) => `<svg width="14" height="12" viewBox="0 0 7 6" shape-rendering="crispEdges" aria-hidden="true">${
   HEART.map((row, y) => [...row].map((ch, x) => (ch === 'h' ? `<rect x="${x}" y="${y}" width="1" height="1" fill="${fill}"/>` : '')).join('')).join('')}</svg>`;
 
+/** フィールドに出すスライムの上限（自分は別）。超えた分は「ほか◯人」とだけ出す */
+const MAX_FRIENDS = 15;
+/** 人数が多いほど小さくする。6匹までは元の大きさ */
+const sizeFor = (n: number) => (n <= 6 ? 1 : n <= 10 ? 0.75 : 0.55);
+
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const onLawn = (x: number, y: number) => ((x - LAWN.cx) / LAWN.rx) ** 2 + ((y - LAWN.cy) / LAWN.ry) ** 2 <= 0.82 && x > 26 && x < VW - 26;
 const inPond = (x: number, y: number) => ((x - POND.cx) / POND.rx) ** 2 + ((y - POND.cy) / POND.ry) ** 2 <= 1;
@@ -656,7 +679,12 @@ export function createCampusField(): CampusField {
   }<div class="slimes"></div><div class="rain" aria-hidden="true">${
     // 雨は天気が雨のときだけ出す（CSSで降らせるので、動かしても軽い）
     Array.from({ length: 20 }, (_, i) => `<i style="--x:${(i * 23 + 7) % 100}%;--d:${(i % 5) * 0.18}s;--s:${0.8 + (i % 3) * 0.18}"></i>`).join('')
-  }</div>`;
+  }</div><div class="slime-more" hidden></div>`;
+  const more = el.querySelector('.slime-more') as HTMLDivElement;
+  /** いまの大きさと、目指す大きさ（人数が変わったら、なめらかに変える） */
+  let size = 1;
+  let goal = 1;
+  let drawnAt = 0;
   const layer = el.querySelector('.slimes') as HTMLDivElement;
   const slimes = new Map<string, Slime>();
   let raf = 0;
@@ -667,7 +695,7 @@ export function createCampusField(): CampusField {
       const x = rnd(30, VW - 30);
       const y = rnd(118, 192);
       if (!walkable(x, y)) continue;
-      if ([...slimes.values()].some((s) => s.mode !== 'leave' && Math.hypot(s.x - x, (s.y - y) * 1.6) < 46)) continue;
+      if ([...slimes.values()].some((s) => s.mode !== 'leave' && Math.hypot(s.x - x, (s.y - y) * 1.6) < 46 * goal)) continue;
       return { x, y };
     }
     return { x: rnd(150, 300), y: rnd(135, 175) };
@@ -680,8 +708,9 @@ export function createCampusField(): CampusField {
 
   function place(s: Slime) {
     const k = el.clientWidth / VW || 1;
-    s.node.style.transform = `translate(${s.x * k}px, ${s.y * k}px)`;
-    s.node.style.zIndex = String(Math.round(s.y));
+    s.node.style.transform = `translate(${s.x * k}px, ${s.y * k}px) scale(${size})`;
+    const z = String(Math.round(s.y));
+    if (s.node.style.zIndex !== z) s.node.style.zIndex = z;
     s.body.style.transform = `translateY(${-s.hop}px) scale(${s.dir * s.sx}, ${s.sy})`;
     const lift = Math.min(s.hop / 60, 1);
     s.shadow.style.transform = `scale(${1 - lift * 0.5})`;
@@ -821,7 +850,14 @@ export function createCampusField(): CampusField {
   function tick(now: number) {
     raf = 0;
     if (!slimes.size) return;
+    // 多いときは、1秒30回に抑える（電池と、ほかの操作のため）
+    if (slimes.size > 8 && now - drawnAt < 30) { start(); return; }
+    drawnAt = now;
     const reduce = reduceMotion();
+    if (size !== goal) {
+      size = reduce || Math.abs(goal - size) < 0.01 ? goal : size + (goal - size) * 0.12;
+      layer.style.setProperty('--slime', String(size));
+    }
     for (const s of [...slimes.values()]) {
       if (now >= s.blinkAt) {
         s.body.classList.add('blink');
@@ -888,7 +924,14 @@ export function createCampusField(): CampusField {
   return {
     el,
 
-    sync(friends, self) {
+    sync(all, self) {
+      const friends = all.slice(0, MAX_FRIENDS);
+      const rest = all.length - friends.length;
+      more.hidden = rest === 0;
+      more.textContent = rest ? `ほか${rest}人` : '';
+      goal = sizeFor(friends.length + (self.present ? 1 : 0));
+      // だれもいないところに出すときは、はじめからその大きさで
+      if (!slimes.size) { size = goal; layer.style.setProperty('--slime', String(size)); }
       const ids = new Set(friends.map((f) => f.userId));
       for (const s of slimes.values()) {
         if (!s.self && !ids.has(s.id)) leave(s);
@@ -907,16 +950,18 @@ export function createCampusField(): CampusField {
         setGhost(self.ghost);
       }
 
+      // 大勢でも、出そろうまでを1.2秒ほどに収める
       const fresh = friends.filter((f) => !slimes.has(f.userId) || slimes.get(f.userId)!.mode === 'leave');
+      const gap = Math.min(150, 1200 / (order + fresh.length || 1));
       fresh.forEach((f, i) => {
         const old = slimes.get(f.userId);
         if (old) { old.node.remove(); slimes.delete(f.userId); }
-        window.setTimeout(() => spawn(f.userId, f.name, colorOf(f.userId), false, false), (order + i) * 150);
+        window.setTimeout(() => spawn(f.userId, f.name, colorOf(f.userId), false, false), (order + i) * gap);
       });
       start();
       const count = order + fresh.length;
       if (!count) return 150;
-      return reduceMotion() ? 200 : 560 + (count - 1) * 150;
+      return reduceMotion() ? 200 : 560 + (count - 1) * gap;
     },
 
     setGhost,
@@ -929,7 +974,7 @@ export function createCampusField(): CampusField {
       p.className = 'pop';
       p.textContent = text;
       p.style.left = `${s.x * k}px`;
-      p.style.top = `${s.y * k - SLIME_H - 8}px`;
+      p.style.top = `${s.y * k - SLIME_H * size - 8}px`;
       layer.appendChild(p);
       window.setTimeout(() => p.remove(), 1100);
       // 喜んでその場で跳ねる
@@ -974,6 +1019,7 @@ export function createCampusField(): CampusField {
     clear() {
       for (const s of slimes.values()) { window.clearTimeout(s.tapTimer); s.node.remove(); }
       slimes.clear();
+      more.hidden = true;
       layer.querySelectorAll('.pop').forEach((p) => p.remove());
     },
   };

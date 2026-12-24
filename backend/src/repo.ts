@@ -179,12 +179,12 @@ export function createRepo(db: Db) {
     setBest: db.prepare("UPDATE friendships SET best_low = ?, best_high = ? WHERE id = ?"),
 
     /**
-     * 「知り合いかも」。フレンドのフレンドを集めて、
-     *   ・共通のフレンドが2人以上
-     *   ・ベストフレンド（お互いに立てている相手）のフレンド
-     *   ・フレンドがまだ1人だけなら、そのフレンドのフレンド全員
-     *     （はじめたばかりの人は「共通2人以上」が出ようがないため）
-     * のどれかに当てはまる人を返す。
+     * 「知り合いかも」。フレンドのフレンドを、
+     *   1. ベストフレンド（お互いに立てている相手）のフレンド
+     *   2. 共通のフレンドが多い人
+     *   3. 新しく登録した人（まだフレンドが少ないので、つながる相手を先に見つけてもらう）
+     * の順に返す。以前は、共通が1人だけの人は出さなかったが、
+     * フレンドが少ない人ほど候補が出ず、増えないままになるので、全員を対象にした（2026-12-24）。
      *
      * すでにフレンド・申請中（どちらの向きも）・ブロックしている／されている相手、
      * 「おすすめに出さない」にしている人、登録の途中の人は外す。
@@ -195,6 +195,9 @@ export function createRepo(db: Db) {
                (best_low = 1 AND best_high = 1) AS is_best
         FROM friendships
         WHERE status = 'friends' AND (user_low = ?1 OR user_high = ?1)
+          -- ブロックしてもフレンドの行は残る。どちらかがブロックしていたら、その人を通しては探さない
+          AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = user_low AND b.blocked_id = user_high)
+                                                    OR (b.blocker_id = user_high AND b.blocked_id = user_low))
       ),
       foaf AS (
         SELECT CASE WHEN g.user_low = m.fid THEN g.user_high ELSE g.user_low END AS other,
@@ -202,6 +205,8 @@ export function createRepo(db: Db) {
         FROM mine m
         JOIN friendships g
           ON g.status = 'friends' AND (g.user_low = m.fid OR g.user_high = m.fid)
+         AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = g.user_low AND b.blocked_id = g.user_high)
+                                                   OR (b.blocker_id = g.user_high AND b.blocked_id = g.user_low))
       )
       SELECT f.other AS other_id,
              COUNT(*) AS mutual,
@@ -219,8 +224,7 @@ export function createRepo(db: Db) {
         AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = ?1 AND b.blocked_id = f.other)
         AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = f.other AND b.blocked_id = ?1)
       GROUP BY f.other
-      HAVING mutual >= 2 OR has_best = 1 OR (SELECT COUNT(*) FROM mine) = 1
-      ORDER BY has_best DESC, mutual DESC, f.other
+      ORDER BY has_best DESC, mutual DESC, f.other DESC
       LIMIT ?2
     `),
 

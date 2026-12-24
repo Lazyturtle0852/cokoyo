@@ -4,9 +4,13 @@
 
 import { useState } from 'react';
 import { useApp } from '../app/AppContext';
+import { jp } from './jp';
 
-const KEY = 'cokoyo-news:2026-10-greet:v2';
+const KEY = 'cokoyo-news:2026-12-map-request:v1';
 const readSeen = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
+
+/** はじめての人には「新しくできること」は要らないので、見たことにしておく */
+export const markNewsSeen = () => { try { localStorage.setItem(KEY, '1'); } catch { /* 保存できない環境 */ } };
 
 export function NewsCard() {
   const { setTab } = useApp();
@@ -16,12 +20,13 @@ export function NewsCard() {
     try { localStorage.setItem(KEY, '1'); } catch { /* 保存できない環境 */ }
     setSeen(true);
   };
-  return (
+  return jp(
     <div className="card news-card" role="note">
       <p className="news-title">新しくできるようになったこと</p>
       <ul className="news-list">
-        <li>あなたもフレンドもキャンパスにいるときは、フレンドの横の「YO！」で、あなたもキャンパスにいることをそのフレンドに知らせられます。</li>
-        <li>設定で、スライムの色を選べます。YO！の通知もオンにできます。</li>
+        <li>キャンパスの地図を描き直しました。右上の「地図」から見られます。</li>
+        <li>「知り合いかも」に、フレンドのフレンドがもっと出るようになりました。自分を出したくないときは、設定でオフにできます。</li>
+        <li>通知をオンにしている人には、フレンド申請が届いたときも知らせます。設定でオフにすると、YO！の通知も止まります。</li>
       </ul>
       <div className="inline-actions">
         <button className="mini-btn primary" onClick={close}>OK</button>

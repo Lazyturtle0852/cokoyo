@@ -25,6 +25,15 @@ const preview = (name: 'inapp' | 'os') => {
 const isAndroid = () => (preview('os') ? preview('os') === 'android' : /Android/.test(navigator.userAgent));
 const isIPhone = () => (preview('os') ? preview('os') === 'ios' : /iPhone|iPad|iPod/.test(navigator.userAgent));
 
+/** 今開いている端末の種類（端末の登録で、最初に出す手順を決める） */
+export function deviceOs(): 'ios' | 'android' | 'mac' | 'windows' {
+  if (isAndroid()) return 'android';
+  // iPad は Mac を名乗るが、指で触れる
+  if (isIPhone() || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) return 'ios';
+  if (/Macintosh/.test(navigator.userAgent)) return 'mac';
+  return /Windows/.test(navigator.userAgent) ? 'windows' : 'ios';
+}
+
 /** アプリの中のブラウザなら、その名前。ふつうのブラウザなら null */
 export function inAppBrowser(): InApp | null {
   const forced = preview('inapp');

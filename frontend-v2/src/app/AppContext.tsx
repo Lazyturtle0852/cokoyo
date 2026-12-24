@@ -8,7 +8,7 @@ import { api, ApiError, callLog, rememberLoginEmail } from '../api/client';
 import type { CheckResponse, FriendsResponse, Greeting, InviteResponse, Me, PointsResponse } from '../api/types';
 import { createCampusField, setSlimeColors, type CampusField } from '../field/campusField';
 import { clearPendingInvite, pendingInvite, takeInviteFromUrl } from './invite';
-import { resyncPush } from './push';
+import { onOpenFriends, resyncPush, takeOpenFriends } from './push';
 import { isToday } from '../phone/ui';
 
 export type View = 'loading' | 'login' | 'onboarding' | 'app' | 'error';
@@ -57,11 +57,14 @@ interface AppActions {
   openMap(): void;
   closeMap(): void;
   setAddMode(mode: AddMode): void;
+  /** 確認の結果を捨てる。端末を登録・変更したら、前の結果はもう合わない */
+  forgetCheck(): void;
   showToast(message: string): void;
 
   /** バックエンドを呼ぶ操作を包む。失敗したらメッセージを出す。成功したら true */
   run(name: string, fn: () => Promise<void>): Promise<boolean>;
-  check(): Promise<void>;
+  /** 結果も返す。押せなかった・失敗したときは undefined。quiet なら、ポイントが入らなかったお知らせを出さない */
+  check(quiet?: boolean): Promise<CheckResponse | undefined>;
   toggleHide(): Promise<void>;
   reloadFriends(silent?: boolean): Promise<void>;
   setMe(me: Me): void;
@@ -137,12 +140,14 @@ const names = (list: string[]) => (list.length > 2 ? `${list.slice(0, 2).join('�
 
 // 招待リンクで開かれたなら、URLからキーを預かる（表示の前に一度だけ）
 takeInviteFromUrl();
+// フレンド申請の通知から開かれたなら、最初にフレンドの画面を出す
+const openFriendsFirst = takeOpenFriends();
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [view, setView] = useState<View>('loading');
   const [initialDisplayName, setInitialDisplayName] = useState('');
   const [error, setError] = useState('');
-  const [tab, setTabState] = useState<Tab>('home');
+  const [tab, setTabState] = useState<Tab>(openFriendsFirst ? 'friends' : 'home');
   const [me, setMe] = useState<Me | null>(null);
   const [friends, setFriends] = useState<FriendsResponse | null>(null);
   const [points, setPoints] = useState<PointsResponse | null>(null);
@@ -239,6 +244,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const reloadFriends = useCallback(async (silent = false) => { setFriends(await api.getFriends(silent)); }, []);
 
+  // 開いたままのときに、フレンド申請の通知が押された
+  useEffect(() => {
+    if (view !== 'app') return;
+    return onOpenFriends(() => {
+      setMapOpen(false);
+      setTabState('friends');
+      void reloadFriends(true).catch(() => { /* 次に開いたときに取り直す */ });
+    });
+  }, [view, reloadFriends]);
+
   // ---------------------------------------------------------------
   // 招待リンク（?add=<共有キー>）で開かれたとき
   //
@@ -299,14 +314,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // ---------------------------------------------------------------
   // 在校確認のあとの演出：スライムが現れ、ポイントが1つずつ累計に足される
   // ---------------------------------------------------------------
-  const celebrate = useCallback((r: CheckResponse, before: number) => {
+  const celebrate = useCallback((r: CheckResponse, before: number, quiet = false) => {
     timers.current.forEach(clearTimeout);
     timers.current = [];
     const later = (ms: number, fn: () => void) => { timers.current.push(window.setTimeout(fn, ms)); };
 
     const list = friendsRef.current?.friends ?? [];
     const nameOf = (id: string) => list.find((x) => x.userId === id)?.displayName ?? '';
-    const present = r.friends.filter((f) => f.present).map((f) => ({ userId: f.userId, name: nameOf(f.userId) }));
+    // フィールドに出せる数には上限があるので、つんつんをくれた人・ベストフレンドを先にする
+    const first = (id: string) => ((r.reactions ?? []).some((x) => x.userId === id) ? 0 : list.find((x) => x.userId === id)?.best === 'best' ? 1 : 2);
+    const present = r.friends.filter((f) => f.present).map((f) => ({ userId: f.userId, name: nameOf(f.userId) })).sort((a, b) => first(a.userId) - first(b.userId));
     field.setRain(r.weather.rainy);
     let landed = field.sync(present, { present: r.me.presence === 'present', ghost: r.me.hidden });
 
@@ -321,7 +338,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     if (!items.length) {
       setDisplayTotal(null);
-      later(reactions.length ? landed : Math.min(landed, 400), () => showToast(r.points.notice ?? '今の分は獲得済みです'));
+      if (!quiet) later(reactions.length ? landed : Math.min(landed, 400), () => showToast(r.points.notice ?? '今の分は獲得済みです'));
       return;
     }
     if (r.points.notice) later(landed + items.length * 460 + 300, () => showToast(r.points.notice as string));
@@ -340,7 +357,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const lastCheckRef = useRef(lastCheck);
   lastCheckRef.current = lastCheck;
-  const check = useCallback(async () => {
+  const check = useCallback(async (quiet = false) => {
     if (busy.current || !points || !me) return;
     const before = points.total;
     const box: { result?: CheckResponse } = {};
@@ -361,7 +378,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setChecking(false);
       }
     });
-    if (box.result) celebrate(box.result, before);
+    if (box.result) celebrate(box.result, before, quiet);
+    return box.result;
   }, [celebrate, me, points, run]);
 
   // フレンドのスライムを連打し終えたら送る。すぐには届かず、相手の画面にこちらのスライムが出たときに届く
@@ -402,6 +420,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try { await loadAll(); } catch { /* 次の操作で表示する */ }
   }, [loadAll, view]);
 
+  /** 確認の結果を捨てて「まだ確認していません」に戻す */
+  const forgetCheck = useCallback(() => {
+    removeLastCheck();
+    setLastCheck(null);
+    setPresenceDiff(null);
+    field.clear();
+    field.setRain(false);
+  }, [field]);
+
   // ---------------------------------------------------------------
   // 画面に戻ってきたら、裏で取り直す
   //
@@ -416,11 +443,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // 裏に回していたあいだに古くなった確認結果は捨てて、「まだ確認していません」に戻す
       const lc = lastCheckRef.current;
       if (lc && !isLive(lc) && !busy.current) {
-        removeLastCheck();
-        setLastCheck(null);
-        setPresenceDiff(null);
-        field.clear();
-        field.setRain(false);
+        forgetCheck();
       }
       const now = Date.now();
       if (now - last < 5000) return; // 戻るたびに何度も叩かない
@@ -433,7 +456,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       document.removeEventListener('visibilitychange', catchUp);
       window.removeEventListener('focus', catchUp);
     };
-  }, [view, loadAll, field]);
+  }, [view, loadAll, forgetCheck]);
 
   const restart = useCallback(async () => {
     timers.current.forEach(clearTimeout);
@@ -475,6 +498,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setAddMode: (mode) => setSheet((s) => ({ ...s, mode })),
     openMap: () => setMapOpen(true),
     closeMap: () => setMapOpen(false),
+    forgetCheck,
     showToast,
     run,
     check,
@@ -496,7 +520,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     restart,
     restartFromOnboarding: () => { void api.logout().finally(() => { setTabState('home'); goLogin(); }); },
   }), [view, initialDisplayName, error, tab, me, friends, points, lastCheck, presenceDiff, checking, sheet, mapOpen, displayTotal, toast, invite, greetings,
-    field, showToast, run, check, toggleHide, reloadFriends, acceptInvite, dismissInvite, answerGreeting, dismissGreeting, loadAll, refresh, restart, goLogin]);
+    field, forgetCheck, showToast, run, check, toggleHide, reloadFriends, acceptInvite, dismissInvite, answerGreeting, dismissGreeting, loadAll, refresh, restart, goLogin]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

@@ -381,7 +381,7 @@ function listFriends(uid: string) {
 
 /**
  * GET /v1/friends/suggestions — 知り合いかも
- * フレンドのフレンドから、ベストフレンドのフレンドか、共通のフレンドが2人以上の人を返す。
+ * フレンドのフレンドを、ベストフレンドのフレンド・共通の多い人の順に返す。
  * 本物のバックエンド（backend/src/repo.ts の suggestions）と同じ決まり。
  */
 function suggestions(uid: string) {
@@ -404,10 +404,8 @@ function suggestions(uid: string) {
   }
 
   const list = [...found.entries()]
-    // フレンドがまだ1人なら、そのフレンドのフレンドは全員出す（バックエンドと同じ）
-    .filter(([, v]) => v.bestVia || v.mutual.length >= 2 || myFriends.length === 1)
     .sort((a, b) => Number(!!b[1].bestVia) - Number(!!a[1].bestVia) || b[1].mutual.length - a[1].mutual.length)
-    .slice(0, 10)
+    .slice(0, 30)
     .map(([id, v]) => ({ ...publicUser(id), mutual: v.mutual.map(publicUser) }));
   return ok({ suggestions: list });
 }

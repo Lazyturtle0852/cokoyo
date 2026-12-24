@@ -16,6 +16,8 @@ export interface PushMessage {
   url: string;
   /** 同じ tag の通知は、端末の上で1つにまとまる */
   tag: string;
+  /** 電源が切れている端末に、いつまで届け直すか（秒）。省くと1時間 */
+  ttl?: number;
 }
 
 export interface PushSender {
@@ -45,7 +47,7 @@ export function createPushSender(repo: Repo): PushSender {
   return {
     publicKey: () => vapid().publicKey,
 
-    async send(userId, message) {
+    async send(userId, { ttl = TTL_SECONDS, ...message }) {
       // ログインの期限が切れた人（どの端末でもログアウトしている人）には送らず、宛先も捨てる
       if (!repo.hasLiveSession(userId)) { repo.deletePushOf(userId); return; }
       const { publicKey, privateKey } = vapid();
@@ -55,7 +57,7 @@ export function createPushSender(repo: Repo): PushSender {
           await webpush.sendNotification(
             { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
             payload,
-            { vapidDetails: { subject: SUBJECT, publicKey, privateKey }, TTL: TTL_SECONDS, timeout: 10_000 },
+            { vapidDetails: { subject: SUBJECT, publicKey, privateKey }, TTL: ttl, timeout: 10_000 },
           );
         } catch (e) {
           const status = (e as { statusCode?: number }).statusCode;

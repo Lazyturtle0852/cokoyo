@@ -23,32 +23,39 @@ export interface DtcClient {
 }
 
 /**
- * 大学のAPIが建物に結びつけていないアクセスポイント（2026-10-05 時点で52台、在校者の約16%）。
- * 名前の頭で、COKOYO 側で場所を当てる。対応は、大学の公式のキャンパスマップと
- * OpenStreetMap の建物の位置を見て、ユーザーと確かめた（2026-10-05）。
+ * 大学のAPIの場所の名前のうち、COKOYO での呼び方が違うもの。
+ * 2026-12-24 時点で、以前は建物に結びついていなかったアクセスポイントにも buildingKey が付いている。
+ */
+const DTC_KEYS: Readonly<Record<string, BuildingKey>> = { b: "beta" };
+
+/**
+ * 大学のAPIが buildingKey を返さないときだけ、アクセスポイントの名前の頭で場所を当てる。
  *
  * 名前は大学側が内部で付けているもので、予告なく変わりうる。変わったら当たらなくなり、
  * その人は「建物の外にいる可能性があります」に戻るだけで、在校の判定には響かない。
- * 大学のAPIが buildingKey を返したときは、常にそちらを優先する。
  */
 const AP_PLACES: ReadonlyArray<readonly [RegExp, BuildingKey]> = [
-  [/^ap-nmc-/, "mu"],      // メディアセンター。ap-mu と同じ建物の別の系統
-  [/^ap-b-/, "beta"],      // βヴィレッジ（ap-b-dom1・dom4・dome・paper）
+  [/^ap-nmc-/, "nmc"],     // 看護医療学部。大学のAPIの座標で確かめた（メディアセンターは ap-mu-）
+  [/^ap-b-/, "beta"],      // βヴィレッジ
   [/^ap-eta-/, "eta"],     // Ηヴィレッジ
-  [/^ap-nu-/, "nu"],       // νエリア（ap-nu-a・b・c・e）
+  [/^ap-nu-/, "nu"],       // νエリア
   [/^ap-zeta-/, "zeta"],   // Ζ館
-  [/^ap-gamma-/, "gamma"], // Γ館
+  [/^ap-gamma-/, "gamma"], // Γ館（体育館）
+  [/^ap-guest-/, "guest"], // ゲストハウス
 ];
 
 const KNOWN = new Set<string>(BUILDING_KEYS);
 
 /**
- * 観測から場所を決める。大学のAPIの buildingKey を先に使い、無ければアクセスポイントの名前で当てる。
- * どちらでも分からなければ undefined（在校ではあるが、場所は分からない）。
- * 知らない buildingKey（大学側で建物が増えたときなど）は、画面に出せないので場所なしにする。
+ * 観測から場所を決める。大学のAPIの buildingKey を先に使い、無いか知らない名前なら、
+ * アクセスポイントの名前で当てる。どちらでも分からなければ undefined（在校ではあるが、場所は分からない）。
  */
 export function placeOf(obs: { buildingKey?: string; accessPointName?: string }): BuildingKey | undefined {
-  if (obs.buildingKey) return KNOWN.has(obs.buildingKey) ? (obs.buildingKey as BuildingKey) : undefined;
+  const key = obs.buildingKey;
+  if (key) {
+    if (Object.hasOwn(DTC_KEYS, key)) return DTC_KEYS[key];
+    if (KNOWN.has(key)) return key as BuildingKey;
+  }
   const name = obs.accessPointName ?? "";
   return AP_PLACES.find(([pattern]) => pattern.test(name))?.[1];
 }

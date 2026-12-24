@@ -1,9 +1,10 @@
-// 設定の「通知」：YO！が届いたら、この端末に知らせる
+// 設定の「通知」：YO！やフレンド申請が届いたら、この端末に知らせる
 
 import { useEffect, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { api } from '../api/client';
 import { disablePush, enablePush, pushEnabled, pushSupport } from '../app/push';
+import { jp } from './jp';
 
 export function PushSetting() {
   const { me, showToast } = useApp();
@@ -42,15 +43,14 @@ export function PushSetting() {
     }
   };
 
-  return <>
+  return jp(<>
     <div className="sec"><h3>通知</h3></div>
     <div className="card">
       <div className="kv">
         <div>
-          <div className="k">YO！されたら知らせる</div>
+          <div className="push-title">YO！とフレンド申請を知らせる</div>
           <div className="row-note">
-            フレンドがあなたにYO！したら、この端末に通知します。
-            同じ人からは30分に1回までです。通知にはフレンドの表示名が出るので、ロック画面で周りの人にも見えることがあります。
+            YO！の通知には、フレンドの名前がロック画面に出ます。申請の通知には、名前は出ません。
           </div>
         </div>
         {support === 'ok' && (
@@ -67,5 +67,5 @@ export function PushSetting() {
       )}
       {support === 'unsupported' && <p className="row-note push-note">このブラウザは通知に対応していません。</p>}
     </div>
-  </>;
+  </>);
 }

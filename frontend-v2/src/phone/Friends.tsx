@@ -7,7 +7,7 @@ import type { Friend } from '../api/types';
 import { HideCard } from './HideCard';
 import { InstagramCard } from './InstagramCard';
 import { Section } from './Section';
-import { Suggestions } from './Suggestions';
+import { FEW_FRIENDS, Suggestions } from './Suggestions';
 import { Avatar, fullDate, Icon } from './ui';
 
 export function Friends() {
@@ -40,11 +40,13 @@ export function Friends() {
   };
   const unblock = (userId: string, name: string) => act('ブロックを解除', async () => { await api.unblock(userId); return `${name}さんのブロックを解除しました`; });
 
+  const few = friends.friends.length < FEW_FRIENDS;
   const hasRequests = requests.incoming.length + incomingBest.length > 0;
 
   return (
     <>
       <button className="btn btn-primary btn-add" onClick={() => openAddSheet()}><Icon.Plus />フレンドを追加</button>
+      {few && <Suggestions />}
       <InstagramCard />
 
       <Section id="friends.visibility" title="あなたの見え方">
@@ -80,7 +82,7 @@ export function Friends() {
 
       <Section id="friends.list" title="フレンド" aside={`${friends.friends.length}人`}>
       <div className="card">
-        {friends.friends.length === 0 && <div className="pt-empty">まだフレンドがいません。「フレンドを追加」から始めましょう</div>}
+        {friends.friends.length === 0 && <div className="pt-empty">まずは、キャンパスでよく会う1人を誘ってみよう</div>}
         {friends.friends.map((f) => {
           const open = expanded === f.userId;
           const armed = armedBlock === f.userId;
@@ -135,7 +137,7 @@ export function Friends() {
       </div>
       </Section>
 
-      <Suggestions />
+      {!few && <Suggestions />}
 
       {requests.outgoing.length > 0 && (
         <Section id="friends.outgoing" title="承認待ち" aside={`${requests.outgoing.length}件`}>

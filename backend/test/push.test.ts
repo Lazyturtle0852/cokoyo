@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FriendsResponse, Me, PushKeyResponse } from "../../shared/app-types.js";
 import { createHarness, MAC } from "./helpers.js";
 
@@ -54,7 +54,7 @@ describe("プッシュ通知", () => {
     expect((await alice.post("/v1/push/subscriptions", { ...SUB, endpoint: "https://web.push.apple.com/QGx" })).status).toBe(204);
   });
 
-  it("つんつんでは通知しない（知らせるのは YO！だけ）", async () => {
+  it("つんつんでは通知しない", async () => {
     const { h, alice, bob } = await friends();
     await bob.post("/v1/push/subscriptions", SUB);
     await alice.post(`/v1/friends/${bob.userId}/reactions`, { count: 5 });
@@ -82,5 +82,109 @@ describe("プッシュ通知", () => {
     await bob.post("/v1/push/subscriptions", SUB);
     await bob.post("/v1/auth/logout-all");
     expect(h.repo.listPush(bobId)).toHaveLength(0);
+  });
+});
+
+describe("フレンド申請の通知", () => {
+  // 鳴らすのは申請の1分後
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }); });
+  afterEach(() => { vi.useRealTimers(); });
+  const wait = () => vi.advanceTimersByTime(61_000);
+  const link = (p: { shareKey: string }) => ({ shareKey: p.shareKey, via: "link" });
+  async function strangers() {
+    const h = createHarness();
+    const alice = await h.signUp("ゆうき", MAC.alice);
+    const bob = await h.signUp("佐藤", MAC.bob);
+    return { h, alice, bob, id: (p: { userId: string }) => h.repo.findByUserId(p.userId)!.id };
+  }
+
+  it("申請が届いた人にだけ知らせる。送った人の名前は入れない", async () => {
+    const { h, alice, bob, id } = await strangers();
+    expect((await alice.post("/v1/friends", link(bob))).status).toBe(202);
+    expect(h.push.sent).toHaveLength(0);
+    wait();
+    expect(h.push.sent).toHaveLength(1);
+    expect(h.push.sent[0]!.userId).toBe(id(bob));
+    expect(h.push.sent[0]!.message.url).toBe("/?open=friends");
+    expect(JSON.stringify(h.push.sent[0]!.message)).not.toContain("ゆうき");
+  });
+
+  it("送り直し・取り消して出し直しでは、もう一度鳴らさない", async () => {
+    const { h, alice, bob } = await strangers();
+    const first = (await (await alice.post("/v1/friends", link(bob))).json()) as { requestId: string };
+    wait();
+    await alice.post("/v1/friends", link(bob));
+    expect((await alice.post(`/v1/friend-requests/${first.requestId}/decline`)).status).toBe(204);
+    expect((await alice.post("/v1/friends", link(bob))).status).toBe(202);
+    wait();
+    expect(h.push.sent).toHaveLength(1);
+  });
+
+  it("すぐ取り消した申請では鳴らさず、あとで申請し直したら鳴らす", async () => {
+    const { h, alice, bob } = await strangers();
+    const first = (await (await alice.post("/v1/friends", link(bob))).json()) as { requestId: string };
+    await alice.post(`/v1/friend-requests/${first.requestId}/decline`);
+    wait();
+    expect(h.push.sent).toHaveLength(0);
+    await alice.post("/v1/friends", link(bob));
+    wait();
+    expect(h.push.sent).toHaveLength(1);
+  });
+
+  it("退会して登録し直しても、同じ相手をもう一度は鳴らせない", async () => {
+    const { h, alice, bob, id } = await strangers();
+    const sub = h.repo.findByUserId(alice.userId)!.google_sub;
+    await alice.post("/v1/friends", link(bob));
+    wait();
+    expect((await alice.del("/v1/me")).status).toBe(204);
+    const again = h.repo.findOrCreateGoogleUser(sub, "again@keio.jp");
+    h.repo.completeUser(again.id, "ゆうき", { mac: MAC.alice.replace(/[:-]/g, "").toLowerCase(), label: "端末" });
+    h.repo.createSession(again.id, "again-session-token");
+    const res = await h.call("/v1/friends", { method: "POST", token: "again-session-token", body: JSON.stringify(link(bob)) });
+    expect(res.status).toBe(202);
+    wait();
+    expect(h.push.sent.filter((p) => p.userId === id(bob))).toHaveLength(1);
+  });
+
+  it("QRや、相手の申請への返事でフレンドになったときは鳴らさない", async () => {
+    const { h, alice, bob } = await strangers();
+    const carol = await h.signUp("鈴木", "02:00:00:00:00:77");
+    await alice.post("/v1/friends", carol.qr());
+    wait();
+    expect(h.push.sent).toHaveLength(0);
+    await alice.post("/v1/friends", link(bob));
+    expect((await bob.post("/v1/friends", link(alice))).status).toBe(201);
+    wait();
+    expect(h.push.sent).toHaveLength(0);
+  });
+
+  it("ブロックされている相手には知らせず、返事は変わらない", async () => {
+    const { h, alice, bob } = await strangers();
+    await bob.post(`/v1/friends/${alice.userId}/block`);
+    const res = await alice.post("/v1/friends", link(bob));
+    expect(res.status).toBe(202);
+    expect(((await res.json()) as { status: string }).status).toBe("requested");
+    wait();
+    expect(h.push.sent).toHaveLength(0);
+  });
+
+  it("申請のあとでブロックされたら鳴らさない", async () => {
+    const { h, alice, bob } = await strangers();
+    await alice.post("/v1/friends", link(bob));
+    await bob.post(`/v1/friends/${alice.userId}/block`);
+    wait();
+    expect(h.push.sent).toHaveLength(0);
+  });
+
+  it("1人に鳴らすのは1日10回まで。申請そのものは届く", async () => {
+    const { h, bob } = await strangers();
+    for (let i = 0; i < 12; i++) {
+      const p = await h.signUp(`人${i}`, `02:00:00:00:01:${String(i).padStart(2, "0")}`);
+      await p.post("/v1/friends", link(bob));
+    }
+    wait();
+    expect(h.push.sent).toHaveLength(10);
+    const list = await h.json<FriendsResponse>(await bob.get("/v1/friends"));
+    expect(list.requests.incoming).toHaveLength(12);
   });
 });
