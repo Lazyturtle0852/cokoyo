@@ -1,7 +1,7 @@
-// 知り合いかも（フレンドタブと、フレンドが少ない人のホーム）
+// 知り合いかも（フレンドタブ）
 //
 // 出すのは、フレンドのフレンド。共通のフレンドの名前を出す（申請するかどうかを決められるのは、そこなので）。
-// フレンドが少ないとアプリを使う理由ができないので、FEW 人になるまでは目立つ所に出す。
+// フレンドが少ないとアプリを使う理由ができないので、FEW_FRIENDS 人になるまでは、タブのいちばん上に出す。
 // 「出さない」を押した相手は、この端末では二度と出さない。
 
 import { useCallback, useEffect, useState } from 'react';
@@ -12,10 +12,10 @@ import { Avatar } from './ui';
 import { jp } from './jp';
 import { Section } from './Section';
 
-/** フレンドがこれより少ない人には、フレンドタブのいちばん上とホームにも出す */
+/** フレンドがこれより少ない人には、フレンドタブのいちばん上に出す */
 export const FEW_FRIENDS = 5;
 /** はじめに出す人数。残りは「もっと見る」 */
-const FIRST = { home: 3, friends: 5 } as const;
+const FIRST = 5;
 
 /** 「出さない」を押した相手（この端末の中だけ） */
 const HIDDEN_KEY = 'cokoyo-suggest-hidden:v1';
@@ -34,8 +34,8 @@ function mutualLine(s: Suggestion): string {
   return names.length > 3 ? `${head}ほかのフレンド` : `${head}のフレンド`;
 }
 
-export function Suggestions({ place }: { place: 'home' | 'friends' }) {
-  const { setTab, friends, run, reloadFriends, showToast } = useApp();
+export function Suggestions() {
+  const { friends, run, reloadFriends, showToast } = useApp();
   const [list, setList] = useState<Suggestion[] | null>(null);
   const [all, setAll] = useState(false);
   const [hidden, setHidden] = useState<string[]>(readHidden);
@@ -61,11 +61,11 @@ export function Suggestions({ place }: { place: 'home' | 'friends' }) {
     setHidden(readHidden());
   };
 
-  const head = all ? shown : shown.slice(0, FIRST[place]);
+  const head = all ? shown : shown.slice(0, FIRST);
   const few = (friends?.friends.length ?? 0) < FEW_FRIENDS;
 
   return jp(
-    <Section id={`${place}.suggestions`} title="知り合いかも" aside={`${shown.length}人`}>
+    <Section id="friends.suggestions" title="知り合いかも" aside={`${shown.length}人`}>
       <div className="card">
         {few && <p className="suggest-lead">フレンドが増えるほど、来ている人に気づけます。知っている人はいますか？</p>}
         {head.map((s) => (
@@ -82,14 +82,12 @@ export function Suggestions({ place }: { place: 'home' | 'friends' }) {
           </div>
         ))}
         {shown.length > head.length && (
-          <button className="btn btn-quiet" onClick={() => (place === 'home' ? setTab('friends') : setAll(true))}>ほかの{shown.length - head.length}人も見る</button>
+          <button className="btn btn-quiet" onClick={() => setAll(true)}>ほかの{shown.length - head.length}人も見る</button>
         )}
-        {place === 'friends' && (
-          <p className="row-note">
-            共通のフレンドがいる人を出しています。相手には、あなたがここを見たことは伝わりません。
-            自分を出したくないときは、設定タブの「知り合いかもに出す」をオフにしてください。
-          </p>
-        )}
+        <p className="row-note">
+          共通のフレンドがいる人を出しています。相手には、あなたがここを見たことは伝わりません。
+          自分を出したくないときは、設定タブの「知り合いかもに出す」をオフにしてください。
+        </p>
       </div>
     </Section>
   );

@@ -46,7 +46,7 @@ export function Friends() {
   return (
     <>
       <button className="btn btn-primary btn-add" onClick={() => openAddSheet()}><Icon.Plus />フレンドを追加</button>
-      {few && <Suggestions place="friends" />}
+      {few && <Suggestions />}
       <InstagramCard />
 
       <Section id="friends.visibility" title="あなたの見え方">
@@ -137,7 +137,7 @@ export function Friends() {
       </div>
       </Section>
 
-      {!few && <Suggestions place="friends" />}
+      {!few && <Suggestions />}
 
       {requests.outgoing.length > 0 && (
         <Section id="friends.outgoing" title="承認待ち" aside={`${requests.outgoing.length}件`}>
