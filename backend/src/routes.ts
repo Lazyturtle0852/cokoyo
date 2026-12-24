@@ -720,10 +720,13 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
    */
   const requestPushSalt = newSecret();
   let requestPushes: Array<{ from: string; to: number; at: number; rang: boolean }> = [];
+  const forgetOldPushes = () => { requestPushes = requestPushes.filter((p) => Date.now() - p.at < REQUEST_PUSH.PAIR_MS); };
+  // 申請が来なくても、期限が過ぎた記録は消す
+  setInterval(forgetOldPushes, 60 * 60 * 1000).unref();
   const notifyRequest = (from: User, to: User) => {
     const now = Date.now();
     const key = createHmac("sha256", requestPushSalt).update(from.google_sub).digest("base64url");
-    requestPushes = requestPushes.filter((p) => now - p.at < REQUEST_PUSH.PAIR_MS);
+    forgetOldPushes();
     if (requestPushes.some((p) => p.from === key && p.to === to.id)) return;
     if (requestPushes.filter((p) => p.from === key && now - p.at < REQUEST_PUSH.DAY_MS).length >= REQUEST_PUSH.MAX_SENT) return;
     const entry = { from: key, to: to.id, at: now, rang: false };
