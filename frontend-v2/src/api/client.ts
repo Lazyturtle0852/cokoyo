@@ -8,7 +8,7 @@ import { config, useMockBackend } from '../config';
 import { pendingInvite } from '../app/invite';
 import { mockBackend } from './mockBackend';
 import { flushNetworkErrors, rememberNetworkError } from './networkReport';
-import type {
+import type { AdminGroupsResponse, Group, GroupDetailResponse, GroupInviteResponse, GroupsResponse,
   AddFriendResponse, ApiErrorBody, FriendQrResponse, InviteResponse, BestResponse, BlockResponse, CheckResponse,
   AdminLogsResponse, AdminSessionResponse, AdminStatsResponse, DebugDbResponse, FeedbackResponse, SuggestionsResponse, FriendsResponse, MacAddressView, Me, PointsResponse, GreetResponse, InsightsResponse, GreetingsResponse, PushKeyResponse, PushSubscriptionBody, ReactionResponse, SlimeColor, UserRef,
 } from './types';
@@ -176,6 +176,17 @@ export const api = {
   getSuggestions: (silent = false) => request<SuggestionsResponse>('GET', '/v1/friends/suggestions', undefined, silent),
   // おすすめから申請する（相手の承認でフレンドになる）
   addFriendById: (userId: string) => request<AddFriendResponse>('POST', '/v1/friends', { userId, via: 'suggestion' }),
+  // グループ（サークル・研究会など）
+  getGroups: (silent = false) => request<GroupsResponse>('GET', '/v1/groups', undefined, silent),
+  getGroup: (groupId: string) => request<GroupDetailResponse>('GET', `/v1/groups/${id(groupId)}`),
+  createGroup: (name: string) => request<Group>('POST', '/v1/groups', { name }),
+  renameGroup: (groupId: string, name: string) => request<Group>('PATCH', `/v1/groups/${id(groupId)}`, { name }),
+  renewGroupLink: (groupId: string) => request<Group>('POST', `/v1/groups/${id(groupId)}/invite-key`),
+  leaveGroup: (groupId: string) => request<null>('DELETE', `/v1/groups/${id(groupId)}/members/me`),
+  removeGroupMember: (groupId: string, userId: string) => request<Group>('DELETE', `/v1/groups/${id(groupId)}/members/${id(userId)}`),
+  /** 招待リンクの中身を見る（まだ入らない） */
+  getGroupInvite: (key: string) => request<GroupInviteResponse>('GET', `/v1/group-invites/${id(key)}`),
+  joinGroup: (key: string) => request<Group>('POST', `/v1/group-invites/${id(key)}/join`),
   // qrToken は、相手がいま見せているQRの合言葉。無い・切れているときは申請になる
   addFriend: (shareKey: string, via: 'qr' | 'link', qrToken?: string) =>
     request<AddFriendResponse>('POST', '/v1/friends', { shareKey, via, ...(qrToken ? { qrToken } : {}) }),
@@ -213,5 +224,7 @@ export const api = {
   adminStats: () => request<AdminStatsResponse>('GET', '/v1/admin/stats', undefined, true),
   adminDb: () => request<DebugDbResponse>('GET', '/v1/admin/db', undefined, true),
   adminLogs: () => request<AdminLogsResponse>('GET', '/v1/admin/logs', undefined, true),
+  adminGroups: () => request<AdminGroupsResponse>('GET', '/v1/admin/groups', undefined, true),
+  adminDeleteGroup: (groupId: string) => request<null>('DELETE', `/v1/admin/groups/${id(groupId)}`, undefined, true),
   adminInsights: () => request<InsightsResponse>('GET', '/v1/admin/insights', undefined, true),
 };

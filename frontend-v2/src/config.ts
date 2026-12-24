@@ -43,6 +43,18 @@ export const shareLink = (shareKey: string) => {
   } catch { return `?add=${shareKey}&openExternalBrowser=1`; }
 };
 
+/** グループの招待リンク（?group=<鍵>）。受け取る側は src/app/invite.ts */
+export const groupLink = (inviteKey: string) => {
+  try {
+    const url = new URL(window.location.href);
+    url.hash = '';
+    url.search = query('shell') ? `?shell=${encodeURIComponent(query('shell'))}` : '';
+    url.searchParams.set('group', inviteKey);
+    url.searchParams.set('openExternalBrowser', '1'); // LINE の中ではなく、ふだんのブラウザで開く
+    return url.toString();
+  } catch { return `?group=${inviteKey}&openExternalBrowser=1`; }
+};
+
 /**
  * 目の前の相手に見せるQR。招待リンクに、短い時間だけ有効な合言葉（t）を付ける。
  * アプリのカメラで読むと、すぐフレンドになる。標準のカメラで開いたときは、ふつうの招待リンクと同じ。

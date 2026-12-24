@@ -58,6 +58,8 @@ interface Db {
   /** まだ届いていないリアクション。送り手→受け手ごとに1つ */
   reactions: { from: string; to: string; count: number; at: string }[];
   greetings?: { from: string; to: string; at: string; seen?: boolean }[];
+  /** グループ。members は入った順 */
+  groups?: { groupId: string; name: string; inviteKey: string; by: string; members: string[] }[];
 }
 
 export interface MockResult { status: number; json: unknown }
@@ -159,6 +161,7 @@ function seed(): Db {
       u_sato: empty(), u_tanaka: empty(), u_suzuki: empty(), u_yamada: empty(), u_takahashi: empty(), u_ito: empty(), u_kobayashi: empty(),
     },
     reactions: [],
+    groups: [{ groupId: 'g_demo', name: '見本研究会', inviteKey: 'gk_a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1', by: 'u_me', members: ['u_me', 'u_sato', 'u_takahashi', 'u_kobayashi', 'u_ito'] }],
   };
 }
 
@@ -285,6 +288,8 @@ function deleteAccount(uid: string): MockResult {
   db.blocks = db.blocks.filter((x) => x.by !== uid && x.target !== uid);
   db.reactions = db.reactions.filter((x) => x.from !== uid && x.to !== uid);
   db.greetings = db.greetings?.filter((x) => x.from !== uid && x.to !== uid);
+  db.groups?.forEach((g) => { g.members = g.members.filter((m) => m !== uid); });
+  db.groups = db.groups?.filter((g) => g.members.length);
   delete db.users[uid]; delete db.campus[uid]; delete db.points[uid];
   setSession(null);
   return { status: 204, json: null };
@@ -403,16 +408,75 @@ function suggestions(uid: string) {
     }
   }
 
+  const groupNames = (other: string) => (db.groups ?? []).filter((g) => g.members.includes(uid) && g.members.includes(other)).map((g) => g.name);
+  for (const g of db.groups ?? []) {
+    if (!g.members.includes(uid)) continue;
+    for (const other of g.members) {
+      if (other === uid || found.has(other) || myFriends.includes(other) || pendingWith.has(other)) continue;
+      if (blockedBy(uid, other) || blockedBy(other, uid) || db.users[other]?.discoverable === false) continue;
+      found.set(other, { mutual: [] });
+    }
+  }
+
   const list = [...found.entries()]
-    .sort((a, b) => Number(!!b[1].bestVia) - Number(!!a[1].bestVia) || b[1].mutual.length - a[1].mutual.length)
+    .sort((a, b) => groupNames(b[0]).length - groupNames(a[0]).length || Number(!!b[1].bestVia) - Number(!!a[1].bestVia) || b[1].mutual.length - a[1].mutual.length)
     .slice(0, 30)
-    .map(([id, v]) => ({ ...publicUser(id), mutual: v.mutual.map(publicUser) }));
+    .map(([id, v]) => ({ ...publicUser(id), mutual: v.mutual.map(publicUser), groups: groupNames(id) }));
   return ok({ suggestions: list });
 }
 
 function makeFriends(a: string, b: string) {
   if (!isFriend(a, b)) db.friendships.push({ a, b, since: new Date().toISOString() });
   db.friendRequests = db.friendRequests.filter((r) => !((r.from === a && r.to === b) || (r.from === b && r.to === a)));
+}
+
+// グループ（本物は backend/src/groups.ts と routes.ts）
+type MockGroup = NonNullable<Db['groups']>[number];
+const ownerOf = (g: MockGroup) => (g.members.includes(g.by) ? g.by : g.members[0]);
+const visibleMembers = (g: MockGroup, uid: string) => g.members.filter((m) => ownerOf(g) === uid || m === uid || (!blockedBy(uid, m) && !blockedBy(m, uid)));
+const groupView = (g: MockGroup, uid: string) => ({ groupId: g.groupId, name: g.name, inviteKey: g.inviteKey,
+  memberCount: visibleMembers(g, uid).length, owner: ownerOf(g) === uid });
+const hex = (n: number) => Array.from({ length: n }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+function groupRoute(method: string, path: string, uid: string, body: Body): MockResult | null {
+  const list = (db.groups ??= []);
+  const name = String(body.name ?? '').trim();
+  const badName = () => (!name || [...name].length > 30 ? E(400, 'invalid_group_name', 'グループの名前は1〜30文字で入力してください') : null);
+  if (path === '/v1/groups' && method === 'GET') return ok({ groups: list.filter((g) => g.members.includes(uid)).map((g) => groupView(g, uid)) });
+  if (path === '/v1/groups' && method === 'POST') {
+    const bad = badName(); if (bad) return bad;
+    const g = { groupId: `g_${hex(18)}`, name, inviteKey: `gk_${hex(32)}`, by: uid, members: [uid] };
+    list.push(g);
+    return ok(groupView(g, uid), 201);
+  }
+  let m = /^\/v1\/group-invites\/([^/]+)(\/join)?$/.exec(path);
+  if (m) {
+    const g = list.find((x) => x.inviteKey === m![1]);
+    if (!g) return E(404, 'group_invite_not_found', 'この招待リンクは使えません。新しいリンクを送ってもらってください');
+    if (method === 'GET') return ok({ groupId: g.groupId, name: g.name, joined: g.members.includes(uid) });
+    if (!g.members.includes(uid)) g.members.push(uid);
+    return ok(groupView(g, uid));
+  }
+  m = /^\/v1\/groups\/([\w-]+)(?:\/(invite-key|members)(?:\/([\w-]+))?)?$/.exec(path);
+  if (!m) return null;
+  const g = list.find((x) => x.groupId === m![1] && x.members.includes(uid));
+  if (!g) return E(404, 'group_not_found', 'このグループは見つかりません');
+  if (method === 'GET') {
+    const relation = (id: string) => (id === uid ? 'me' : blockedBy(uid, id) ? 'blocked' : isFriend(uid, id) ? 'friends'
+      : db.friendRequests.some((r) => r.from === uid && r.to === id) ? 'requested'
+      : db.friendRequests.some((r) => r.from === id && r.to === uid) ? 'incoming' : 'none');
+    return ok({ group: groupView(g, uid), members: visibleMembers(g, uid).map((id) => ({ ...publicUser(id), relation: relation(id) })) });
+  }
+  if (m[3] === 'me') {
+    g.members = g.members.filter((x) => x !== uid);
+    if (g.by === uid) g.by = '';
+    db.groups = list.filter((x) => x.members.length);
+    return { status: 204, json: null };
+  }
+  if (!groupView(g, uid).owner) return E(403, 'not_group_owner', 'まとめ役の人だけができます');
+  if (method === 'PATCH') { const bad = badName(); if (bad) return bad; g.name = name; }
+  if (m[2] === 'members') g.members = g.members.filter((x) => x !== m![3]);
+  if (m[2]) g.inviteKey = `gk_${hex(32)}`;
+  return ok(groupView(g, uid));
 }
 
 // GET /v1/invites/:shareKey — 招待の相手を調べる（申請はしない）
@@ -671,6 +735,8 @@ function route(method: string, path: string, _headers: Record<string, string>, b
     if (today > 5) return E(429, 'too_many', '今日はもう送れません（1日5件まで）。明日またお願いします');
     return ok({ remaining: 5 - today }, 201);
   }
+  const grouped = path.startsWith('/v1/group') ? groupRoute(method, path, uid, body) : null;
+  if (grouped) return grouped;
   const inviteMatch = /^\/v1\/invites\/([^/]+)$/.exec(path);
   if (inviteMatch && method === 'GET') return invite(uid, decodeURIComponent(inviteMatch[1]));
   if (method === 'GET' && path === '/v1/points') return ok(pointsView(uid));

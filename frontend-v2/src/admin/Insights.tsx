@@ -248,12 +248,13 @@ function Features({ d }: { d: InsightsResponse }) {
   const rows: Array<[string, number, boolean]> = [
     ['通知をオンにしている', f.pushUsers, true], ['スライムの色を選んだ', f.colorUsers, true],
     ['かくれんぼ中', f.hiddenUsers, true], ['「知り合いかも」をオフ', f.notDiscoverableUsers, true],
+    ['グループに入っている', f.groupUsers, true],
     ['YO！（直近の平日5日・回）', f.greets5d, false], ['つんつん（直近の平日5日・回）', f.reactions5d, false],
   ];
   return (
     <section className="panel">
       <h2>機能の使われ方</h2>
-      <p className="desc">人数は、登録した {f.users}人のうち。YO！・つんつんは記録を始めてからの回数。</p>
+      <p className="desc">人数は、登録した {f.users}人のうち。YO！・つんつんは記録を始めてからの回数。グループは {f.groups}個。</p>
       <dl className="ins-dl">
         {rows.map(([label, v, ofUsers]) => <div key={label}><dt>{label}</dt><dd>{fmt(v)}{ofUsers ? `人（${pct(v, f.users)}）` : '回'}</dd></div>)}
       </dl>

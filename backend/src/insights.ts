@@ -226,6 +226,8 @@ export function createInsights(db: Db) {
           colorUsers: num(f.color),
           hiddenUsers: num(f.hidden),
           notDiscoverableUsers: num(f.notDiscoverable),
+          groups: num(get("SELECT COUNT(*) AS n FROM user_groups").n),
+          groupUsers: num(get("SELECT COUNT(DISTINCT user_id) AS n FROM user_group_members").n),
           greets5d: usage5d("greet"),
           reactions5d: usage5d("reaction"),
         },

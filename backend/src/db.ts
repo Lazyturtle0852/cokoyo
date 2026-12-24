@@ -161,7 +161,22 @@ CREATE TABLE greetings (
   seen_at TEXT,                      -- 受け手が見た時刻。見たものは出さない（行は残して送り直しの判定に使う）
   PRIMARY KEY (from_id, to_id)
 );
-PRAGMA user_version = 7;
+CREATE TABLE user_groups (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  group_id TEXT NOT NULL UNIQUE,     -- 画面とのやりとりに使う番号
+  name TEXT NOT NULL,
+  invite_key TEXT NOT NULL UNIQUE,   -- 招待リンクに載せる鍵。作り直せる
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE user_group_members (
+  group_ref INTEGER NOT NULL REFERENCES user_groups(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  joined_at TEXT NOT NULL,
+  PRIMARY KEY (group_ref, user_id)
+);
+CREATE INDEX idx_group_members_user ON user_group_members(user_id);
+PRAGMA user_version = 8;
 `;
 
 /**
@@ -243,9 +258,27 @@ const MIGRATIONS: Record<number, string> = {
     );
     PRAGMA user_version = 7;
   `,
+  7: `
+    CREATE TABLE user_groups (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      group_id TEXT NOT NULL UNIQUE,     -- 画面とのやりとりに使う番号
+      name TEXT NOT NULL,
+      invite_key TEXT NOT NULL UNIQUE,   -- 招待リンクに載せる鍵。作り直せる
+      created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE user_group_members (
+      group_ref INTEGER NOT NULL REFERENCES user_groups(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      joined_at TEXT NOT NULL,
+      PRIMARY KEY (group_ref, user_id)
+    );
+    CREATE INDEX idx_group_members_user ON user_group_members(user_id);
+    PRAGMA user_version = 8;
+  `,
 };
 
-const LATEST = 7;
+const LATEST = 8;
 
 export function openDb(path: string): Db {
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
@@ -256,7 +289,9 @@ export function openDb(path: string): Db {
 
   // 動いているDBは、足りないぶんだけ足して上げる
   for (let step = MIGRATIONS[version]; version < LATEST && step; step = MIGRATIONS[version]) {
-    db.exec(step);
+    // 途中で失敗したら、上げる前の形に戻す
+    db.exec("BEGIN IMMEDIATE");
+    try { db.exec(step); db.exec("COMMIT"); } catch (e) { db.exec("ROLLBACK"); throw e; }
     version = Number((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version);
   }
   if (version === LATEST) return db;

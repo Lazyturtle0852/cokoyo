@@ -959,3 +959,13 @@ table.admin-users .rel { margin-right: 4px; }
 
 /* 知り合いかも：フレンドが少ない人への一言 */
 .suggest-lead { margin: 0 0 6px; font-size: 13.5px; line-height: 1.6; color: var(--ink-2); }
+
+/* グループ */
+.group-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 0; border: none; border-bottom: 1px solid var(--line-soft); background: none; text-align: left; cursor: pointer; color: inherit; }
+.group-row .fbody { flex: 1; min-width: 0; }
+.group-row .fname, .group-row .fmeta { display: block; }
+.group-make { margin-top: 4px; }
+.group-members .req-actions { align-items: center; }
+.group-h { font-size: 15px; font-weight: 700; margin: 22px 0 4px; }
+.sheet .row-btn { margin-top: 12px; }
+.mini-btn:disabled { opacity: .45; cursor: default; }

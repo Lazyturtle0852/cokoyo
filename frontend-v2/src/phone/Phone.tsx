@@ -7,6 +7,7 @@ import { GreetingCard } from './GreetingCard';
 import { christmasDay } from '../field/campusField';
 import { ChristmasPop } from './ChristmasPop';
 import { HalloweenPop } from './HalloweenPop';
+import { GroupJoin, GroupSheet } from './Groups';
 import { InviteConfirm } from './InviteConfirm';
 import { CampusMap } from './CampusMap';
 import { FieldView } from './FieldView';
@@ -118,7 +119,9 @@ export function Phone() {
           </div>
           {view === 'app' && mapOpen && <CampusMap />}
           <AddFriendSheet />
+          <GroupSheet />
           <InviteConfirm />
+          <GroupJoin />
           <GreetingCard />
           {view === 'app' && <HalloweenPop />}
           {view === 'app' && <ChristmasPop />}

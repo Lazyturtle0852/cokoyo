@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { api } from '../api/client';
 import type { Friend } from '../api/types';
+import { GroupsCard } from './Groups';
 import { HideCard } from './HideCard';
 import { InstagramCard } from './InstagramCard';
 import { Section } from './Section';
@@ -47,6 +48,7 @@ export function Friends() {
     <>
       <button className="btn btn-primary btn-add" onClick={() => openAddSheet()}><Icon.Plus />フレンドを追加</button>
       {few && <Suggestions />}
+      {few && <GroupsCard />}
       <InstagramCard />
 
       <Section id="friends.visibility" title="あなたの見え方">
@@ -138,6 +140,7 @@ export function Friends() {
       </Section>
 
       {!few && <Suggestions />}
+      {!few && <GroupsCard />}
 
       {requests.outgoing.length > 0 && (
         <Section id="friends.outgoing" title="承認待ち" aside={`${requests.outgoing.length}件`}>
