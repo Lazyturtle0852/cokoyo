@@ -25,6 +25,8 @@ const tmp = await mkdtemp(join(tmpdir(), 'cokoyo-about-'));
 const browser = await chromium.launch().catch(() => chromium.launch({ channel: 'chrome' }));
 const context = await browser.newContext({ viewport: { width: 1300, height: 1000 }, deviceScaleFactor: 2 });
 const page = await context.newPage();
+// ハロウィンやクリスマスの見た目にならないよう、行事のない日にして撮る
+await page.clock.install({ time: new Date('2027-01-12T12:15:00+09:00') });
 const screen = page.locator('.screen');
 const wait = (ms) => page.waitForTimeout(ms);
 const tab = (label) => page.locator('.tabs').getByRole('button', { name: label });
@@ -40,7 +42,7 @@ const shot = async (name) => {
 
 /** その見出しが画面のいちばん上に来るまで送る */
 const scrollToSection = (title) => screen.locator('.content').evaluate((el, t) => {
-  const h = [...el.querySelectorAll('.sec h3')].find((x) => x.textContent === t);
+  const h = [...el.querySelectorAll('.sec h3')].find((x) => x.textContent.replace(/\u200b/g, '') === t); // 折り返し用の見えない字を除く
   if (h) el.scrollTop += h.closest('.sec').getBoundingClientRect().top - el.getBoundingClientRect().top - 6;
 }, title);
 const scrollToTop = () => screen.locator('.content').evaluate((el) => { el.scrollTop = 0; });
@@ -65,7 +67,7 @@ try {
   ` });
 
   await screen.getByRole('button', { name: /ポイント獲得/ }).click();
-  await wait(3500); // スライムが降りて、ポイントが足されるまで
+  await wait(5500); // スライムが降りて、ポイントが足されるまで
   await shot('home');
 
   await scrollToSection('今日の獲得');
