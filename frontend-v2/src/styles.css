@@ -965,6 +965,7 @@ table.admin-users .rel { margin-right: 4px; }
 .group-row .fbody { flex: 1; min-width: 0; }
 .group-row .fname, .group-row .fmeta { display: block; }
 .group-make { margin-top: 4px; }
+.group-make .row-note { margin-top: 8px; }
 .group-members .req-actions { align-items: center; }
 .group-h { font-size: 15px; font-weight: 700; margin: 22px 0 4px; }
 .sheet .row-btn { margin-top: 12px; }
