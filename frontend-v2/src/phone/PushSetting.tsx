@@ -48,7 +48,7 @@ export function PushSetting() {
     <div className="card">
       <div className="kv">
         <div>
-          <div className="k">YO！とフレンド申請を知らせる</div>
+          <div className="push-title">YO！とフレンド申請を知らせる</div>
           <div className="row-note">
             YO！の通知には、フレンドの名前がロック画面に出ます。申請の通知には、名前は出ません。
           </div>
