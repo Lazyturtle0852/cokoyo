@@ -61,6 +61,9 @@ const GREET = {
   SHOW_MS: 3 * 60 * 60 * 1000,
 } as const;
 
+/** 1人が24時間に出せるフレンド申請の数 */
+const REQUESTS_PER_DAY = 30;
+
 const REQUEST_PUSH = {
   /** 申請してから鳴らすまで。間違えてすぐ取り消した申請や、いたずらの出し入れでは鳴らさない */
   DELAY_MS: 60 * 1000,
@@ -175,7 +178,7 @@ function validMac(input: unknown): string {
 }
 
 /** 「知り合いかも」に出す人数 */
-const SUGGESTION_LIMIT = 10;
+const SUGGESTION_LIMIT = 30;
 
 /** 1日に送れる問い合わせの数 */
 const FEEDBACK_PER_DAY = 5;
@@ -658,11 +661,8 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
   });
 
   /**
-   * 「知り合いかも」。フレンドのフレンドから、
-   *   ・ベストフレンドのフレンド
-   *   ・共通のフレンドが2人以上
-   *   ・フレンドがまだ1人だけなら、そのフレンドのフレンド全員
-   * を返す。どちらの理由で出したかは返さず、共通のフレンドの名前だけを渡す
+   * 「知り合いかも」。フレンドのフレンドを、ベストフレンドのフレンド・共通の多い人・新しく登録した人の順に返す。
+   * どの理由で先に出したかは返さず、共通のフレンドの名前だけを渡す
    * （申請するかどうかの手がかりになるのはそこなので）。
    */
   app.get("/v1/friends/suggestions", (c) => {
@@ -676,7 +676,8 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
         .split(",")
         .map((id) => repo.findById(Number(id)))
         .filter((u): u is User => Boolean(u))
-        .map(toRef);
+        // 画面に出すのは名前だけ。写真まで返すと、人数分で重くなる
+        .map((u) => ({ userId: u.user_id, displayName: u.display_name ?? "" }));
       suggestions.push({ ...toRef(other), mutual });
     }
     const response: SuggestionsResponse = { suggestions };
@@ -718,14 +719,24 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
    * 退会して登録し直しても回数が戻らないよう、送り手は利用者番号でなく Google アカウントで数える
    * （そのままは持たず、起動ごとに変わる合言葉を混ぜた値にする）。記録はメモリの中だけに置く。
    */
+  /** 24時間に出した申請の時刻。退会し直しても戻らないよう Google アカウントごと（メモリの中だけ。1時間ごとに消す） */
+  const requestTimes = new Map<string, number[]>();
   const requestPushSalt = newSecret();
+  const senderKey = (u: User) => createHmac("sha256", requestPushSalt).update(u.google_sub).digest("base64url");
   let requestPushes: Array<{ from: string; to: number; at: number; rang: boolean }> = [];
   const forgetOldPushes = () => { requestPushes = requestPushes.filter((p) => Date.now() - p.at < REQUEST_PUSH.PAIR_MS); };
   // 申請が来なくても、期限が過ぎた記録は消す
-  setInterval(forgetOldPushes, 60 * 60 * 1000).unref();
+  setInterval(() => {
+    forgetOldPushes();
+    const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+    for (const [who, times] of requestTimes) {
+      const rest = times.filter((at) => at > dayAgo);
+      if (rest.length) requestTimes.set(who, rest); else requestTimes.delete(who);
+    }
+  }, 60 * 60 * 1000).unref();
   const notifyRequest = (from: User, to: User) => {
     const now = Date.now();
-    const key = createHmac("sha256", requestPushSalt).update(from.google_sub).digest("base64url");
+    const key = senderKey(from);
     forgetOldPushes();
     if (requestPushes.some((p) => p.from === key && p.to === to.id)) return;
     if (requestPushes.filter((p) => p.from === key && now - p.at < REQUEST_PUSH.DAY_MS).length >= REQUEST_PUSH.MAX_SENT) return;
@@ -814,6 +825,11 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
       return friends();
     }
 
+    // 「知り合いかも」を順にたどって、片っ端から申請できないようにする（QRは目の前の相手なので数えない）
+    const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+    const recent = (requestTimes.get(senderKey(me)) ?? []).filter((at) => at > dayAgo);
+    if (recent.length >= REQUESTS_PER_DAY) fail(429, "too_many_requests", "今日はたくさん申請したので、続きは明日お願いします");
+    requestTimes.set(senderKey(me), [...recent, Date.now()]);
     const requestId = repo.createRequest(me.id, other.id).request_id ?? "";
     // ブロックされているかは、鳴らす直前に見る（ここで分けると、返事の速さや回数の減り方で分かってしまう）
     notifyRequest(me, other);

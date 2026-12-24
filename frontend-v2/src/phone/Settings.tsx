@@ -128,7 +128,7 @@ export function Settings() {
           <div className="k">知り合いかもに出す</div>
           <div className="row-note">
             フレンドのフレンドの画面に、あなたが「知り合いかも」として出ます。
-            オフにすると出ません（すでにフレンドの人からの見え方は変わりません）。
+            オフにすると出ません。ただし、あなたのフレンドどうしが「知り合いかも」に出るときは、共通のフレンドとして名前が出ます。
           </div>
         </div>
         <button className="swbtn" aria-pressed={me.discoverable}

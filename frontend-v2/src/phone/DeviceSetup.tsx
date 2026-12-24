@@ -171,25 +171,26 @@ function Shots({ os, away }: { os: Os; away: boolean }) {
   const net = 'keiomobile2';
   const a = ADDRESS[os];
   const last = os === 'android' ? 'この番号を写す' : os === 'windows' || os === 'mac' ? 'この番号をコピー' : '長押しして「コピー」';
+  const any = <small>ふだん使うもの（keiomobile2・eduroam・CNS）</small>;
   const steps: { say: ReactNode; rows: [string, ReactNode, boolean?][] }[] = {
     ios: [
       { say: away ? <>設定 › <b>Wi-Fi</b> を開き、右上の<b>「編集」</b>を押す</> : <>設定 › <b>Wi-Fi</b> を開く</>, rows: [] as [string, ReactNode, boolean?][] },
-      { say: <>キャンパスのWiFiの右の <b>ⓘ</b> を押す</>, rows: [[away ? net : `✓ ${net}`, <i className="tap">ⓘ</i>] as [string, ReactNode]] },
+      { say: <>キャンパスのWiFiの右の <b>ⓘ</b> を押す{any}</>, rows: [[away ? net : `✓ ${net}`, <i className="tap">ⓘ</i>] as [string, ReactNode]] },
       { say: <><b>{a}</b>を<span className="ph">{last}</span><small>上が「ローテーション」なら、先に「固定」へ</small></>, rows: [['プライベートWi-Fiアドレス', '固定'], [a, 'A2:3F:9C:…', true]] as [string, ReactNode, boolean?][] },
     ],
     android: [
       { say: <>設定 › <b>ネットワークとインターネット</b> › <b>インターネット</b><small>「接続」や「Wi-Fi」の機種もあります</small></>, rows: [] as [string, ReactNode, boolean?][] },
-      { say: <>{away ? <>「保存済みネットワーク」から</> : null}キャンパスのWiFiの<b>歯車</b>を押す</>, rows: [[net, <i className="tap">⚙︎</i>] as [string, ReactNode]] },
+      { say: <>{away ? <>「保存済みネットワーク」から</> : null}キャンパスのWiFiの<b>歯車</b>を押す{any}</>, rows: [[net, <i className="tap">⚙︎</i>] as [string, ReactNode]] },
       { say: <><b>詳細設定</b>の中の<b>{a}</b>を写す<small>機種によって、名前や場所が少し違います</small></>, rows: [[a, 'a2:3f:9c:…', true]] as [string, ReactNode, boolean?][] },
     ],
     mac: [
       { say: <>システム設定 › <b>Wi-Fi</b> を開く</>, rows: [] as [string, ReactNode, boolean?][] },
-      { say: away ? <>下の<b>「詳細…」</b>から、キャンパスのWiFiの<b>「⋯」</b>› <b>このネットワークの詳細</b></> : <>キャンパスのWiFiの<b>「詳細…」</b>を押す</>, rows: [[net, <i className="tap">{away ? '⋯' : '詳細…'}</i>] as [string, ReactNode]] },
+      { say: away ? <>下の<b>「詳細…」</b>から、キャンパスのWiFiの<b>「⋯」</b>› <b>このネットワークの詳細</b>{any}</> : <>キャンパスのWiFiの<b>「詳細…」</b>を押す{any}</>, rows: [[net, <i className="tap">{away ? '⋯' : '詳細…'}</i>] as [string, ReactNode]] },
       { say: <><b>{a}</b>をコピー<small>上が「ローテーション」なら、先に「固定」へ</small></>, rows: [['プライベートWi-Fiアドレス', '固定'], [a, 'a2:3f:9c:…', true]] as [string, ReactNode, boolean?][] },
     ],
     windows: [
       { say: <>設定 › <b>ネットワークとインターネット</b> › <b>Wi-Fi</b></>, rows: [] as [string, ReactNode, boolean?][] },
-      { say: away ? <><b>「既知のネットワークの管理」</b>から、キャンパスのWiFiを選ぶ</> : <>キャンパスのWiFiの<b>「プロパティ」</b>を押す</>, rows: [[away ? net : `${net} のプロパティ`, <i className="tap">›</i>] as [string, ReactNode]] },
+      { say: away ? <><b>「既知のネットワークの管理」</b>から、キャンパスのWiFiを選ぶ{any}</> : <>キャンパスのWiFiの<b>「プロパティ」</b>を押す{any}</>, rows: [[away ? net : `${net} のプロパティ`, <i className="tap">›</i>] as [string, ReactNode]] },
       { say: <><b>{a}</b>をコピー</>, rows: [['ランダムなハードウェアアドレス', 'オン'], [a, 'A2-3F-9C-…', true]] as [string, ReactNode, boolean?][] },
     ],
   }[os];

@@ -7,7 +7,7 @@ import type { Friend } from '../api/types';
 import { HideCard } from './HideCard';
 import { InstagramCard } from './InstagramCard';
 import { Section } from './Section';
-import { Suggestions } from './Suggestions';
+import { FEW_FRIENDS, Suggestions } from './Suggestions';
 import { Avatar, fullDate, Icon } from './ui';
 
 export function Friends() {
@@ -40,11 +40,13 @@ export function Friends() {
   };
   const unblock = (userId: string, name: string) => act('ブロックを解除', async () => { await api.unblock(userId); return `${name}さんのブロックを解除しました`; });
 
+  const few = friends.friends.length < FEW_FRIENDS;
   const hasRequests = requests.incoming.length + incomingBest.length > 0;
 
   return (
     <>
       <button className="btn btn-primary btn-add" onClick={() => openAddSheet()}><Icon.Plus />フレンドを追加</button>
+      {few && <Suggestions place="friends" />}
       <InstagramCard />
 
       <Section id="friends.visibility" title="あなたの見え方">
@@ -135,7 +137,7 @@ export function Friends() {
       </div>
       </Section>
 
-      <Suggestions />
+      {!few && <Suggestions place="friends" />}
 
       {requests.outgoing.length > 0 && (
         <Section id="friends.outgoing" title="承認待ち" aside={`${requests.outgoing.length}件`}>

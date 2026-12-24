@@ -20,7 +20,7 @@ const list = async (h: Harness, who: Person) =>
   (await h.json<SuggestionsResponse>(await who.get("/v1/friends/suggestions"))).suggestions;
 
 describe("知り合いかも", () => {
-  it("共通のフレンドが2人以上いる相手が出る（1人だけなら出ない）", async () => {
+  it("フレンドのフレンドが、共通の多い順に出る", async () => {
     const h = createHarness();
     const me = await h.signUp("ゆうき", MAC.alice);
     const a = await h.signUp("佐藤", MAC.bob);
@@ -35,9 +35,9 @@ describe("知り合いかも", () => {
     await befriend(a, weak);     // 共通のフレンド1人だけ
 
     const suggestions = await list(h, me);
-    expect(suggestions.map((s) => s.displayName)).toEqual(["高橋"]);
+    expect(suggestions.map((s) => s.displayName)).toEqual(["高橋", "伊藤"]);
     // 共通のフレンドの名前を渡す（申請するかどうかの手がかり）
-    expect(suggestions[0].mutual.map((u) => u.displayName).sort()).toEqual(["佐藤", "田中"]);
+    expect(suggestions[0]!.mutual.map((u) => u.displayName).sort()).toEqual(["佐藤", "田中"]);
   });
 
   it("ベストフレンドのフレンドは、共通が1人でも出る", async () => {
@@ -56,24 +56,34 @@ describe("知り合いかも", () => {
     expect(suggestions[0].mutual.map((u) => u.displayName)).toEqual(["佐藤"]);
   });
 
-  it("フレンドが1人のあいだは、そのフレンドのフレンドが全員出る（2人目からは元の条件）", async () => {
+  it("フレンドが何人でも、共通が1人の相手が出る。新しく登録した人が先", async () => {
     const h = createHarness();
     const me = await h.signUp("ゆうき", MAC.alice);
     const first = await h.signUp("佐藤", MAC.bob);
     const x = await h.signUp("高橋", mac(1));
-    const y = await h.signUp("伊藤", mac(2));
     const second = await h.signUp("田中", MAC.carol);
+    const y = await h.signUp("伊藤", mac(2));
 
-    await befriend(me, first);      // ベストフレンドではない、ただのフレンドが1人
+    await befriend(me, first);
     await befriend(first, x);
     await befriend(first, y);
+    await befriend(me, second);
 
-    const one = await list(h, me);
-    expect(one.map((s) => s.displayName).sort()).toEqual(["伊藤", "高橋"]);
-    expect(one[0].mutual.map((u) => u.displayName)).toEqual(["佐藤"]);
+    const names = (await list(h, me)).map((s) => s.displayName);
+    expect(names).toEqual(["伊藤", "高橋"]);
+  });
 
-    await befriend(me, second);     // 2人目。共通が1人の相手はもう出ない
-    expect(await list(h, me)).toEqual([]);
+  it("フレンドでも、フレンドのフレンドでもない人は出ない", async () => {
+    const h = createHarness();
+    const me = await h.signUp("ゆうき", MAC.alice);
+    const a = await h.signUp("佐藤", MAC.bob);
+    const b = await h.signUp("田中", MAC.carol);
+    const far = await h.signUp("高橋", mac(1));
+    await befriend(a, b);
+    await befriend(b, far);
+    expect(await list(h, me)).toEqual([]);   // フレンド0人
+    await befriend(me, a);
+    expect((await list(h, me)).map((s) => s.displayName)).toEqual(["田中"]);
   });
 
   it("すでにフレンド・申請中・ブロックしている／されている相手は出ない", async () => {
@@ -97,6 +107,39 @@ describe("知り合いかも", () => {
     await blocker.post(`/v1/friends/${me.userId}/block`);          // 相手がブロック
 
     expect(await list(h, me)).toEqual([]);
+  });
+
+  it("ブロックがある関係は、通り道にしない（ブロックされた人に、した人のフレンドを見せない）", async () => {
+    const h = createHarness();
+    const me = await h.signUp("ゆうき", MAC.alice);
+    const via = await h.signUp("佐藤", MAC.bob);
+    const target = await h.signUp("高橋", mac(1));
+    await befriend(me, via);
+    await befriend(via, target);
+    expect(await list(h, me)).toHaveLength(1);
+
+    await via.post(`/v1/friends/${me.userId}/block`);      // 通り道の人が自分をブロック
+    expect(await list(h, me)).toEqual([]);
+    await via.del(`/v1/friends/${me.userId}/block`);
+    await me.post(`/v1/friends/${via.userId}/block`);      // 自分が通り道の人をブロック
+    expect(await list(h, me)).toEqual([]);
+    await me.del(`/v1/friends/${via.userId}/block`);
+    await target.post(`/v1/friends/${via.userId}/block`);  // 通り道の人と相手のあいだのブロック
+    expect(await list(h, me)).toEqual([]);
+    await target.del(`/v1/friends/${via.userId}/block`);
+    expect(await list(h, me)).toHaveLength(1);
+  });
+
+  it("申請は1日30件まで。QRは数えない", async () => {
+    const h = createHarness();
+    const me = await h.signUp("ゆうき", MAC.alice);
+    const last = await h.signUp("田中", MAC.carol);
+    for (let i = 0; i < 30; i++) {
+      const p = await h.signUp(`人${i}`, mac(i + 10));
+      expect((await me.post("/v1/friends", { shareKey: p.shareKey, via: "link" })).status).toBe(202);
+    }
+    expect((await me.post("/v1/friends", { shareKey: last.shareKey, via: "link" })).status).toBe(429);
+    expect((await me.post("/v1/friends", last.qr())).status).toBe(201);
   });
 
   it("「おすすめに出さない」にした人は出ない", async () => {

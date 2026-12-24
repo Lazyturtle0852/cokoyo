@@ -321,7 +321,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     const list = friendsRef.current?.friends ?? [];
     const nameOf = (id: string) => list.find((x) => x.userId === id)?.displayName ?? '';
-    const present = r.friends.filter((f) => f.present).map((f) => ({ userId: f.userId, name: nameOf(f.userId) }));
+    // フィールドに出せる数には上限があるので、つんつんをくれた人・ベストフレンドを先にする
+    const first = (id: string) => ((r.reactions ?? []).some((x) => x.userId === id) ? 0 : list.find((x) => x.userId === id)?.best === 'best' ? 1 : 2);
+    const present = r.friends.filter((f) => f.present).map((f) => ({ userId: f.userId, name: nameOf(f.userId) })).sort((a, b) => first(a.userId) - first(b.userId));
     field.setRain(r.weather.rainy);
     let landed = field.sync(present, { present: r.me.presence === 'present', ghost: r.me.hidden });
 

@@ -25,6 +25,7 @@ export function NewsCard() {
       <p className="news-title">新しくできるようになったこと</p>
       <ul className="news-list">
         <li>キャンパスの地図を描き直しました。右上の「地図」から見られます。</li>
+        <li>「知り合いかも」に、フレンドのフレンドがもっと出るようになりました。自分を出したくないときは、設定でオフにできます。</li>
         <li>通知をオンにしている人には、フレンド申請が届いたときも知らせます。設定でオフにすると、YO！の通知も止まります。</li>
       </ul>
       <div className="inline-actions">

@@ -10,6 +10,7 @@ import { NewsCard } from './NewsCard';
 import { Avatar, Icon, isToday, when } from './ui';
 import { PushNudge } from './PushNudge';
 import { Section } from './Section';
+import { FEW_FRIENDS, Suggestions } from './Suggestions';
 import { jp } from './jp';
 
 /** 前の確認からこれだけたったら、押し直しをすすめる */
@@ -154,6 +155,8 @@ export function Home() {
 
       {liveCount > 0 && <p className="footnote tap-hint">上のスライムを連打すると、そのフレンドに「つんつん」が届きます。{canGreet && '「YO！」で、あなたもキャンパスにいることをそのフレンドに知らせられます'}</p>}
       </Section>
+
+      {friends.friends.length < FEW_FRIENDS && <Suggestions place="home" />}
 
       <div className="sec"><h3>今日の獲得</h3></div>
       <div className="card">

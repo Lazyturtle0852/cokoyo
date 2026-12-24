@@ -137,15 +137,16 @@ body.plain .sheet { border-radius: 28px 28px 0 0; padding-bottom: max(22px, env(
 .scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .slimes { position: absolute; inset: 0; }
 .slime { position: absolute; left: 0; top: 0; width: 0; height: 0; cursor: pointer; will-change: transform; }
-.slime-body { position: absolute; left: -28px; bottom: 0; width: 56px; transform-origin: 50% 100%; display: block; }
+.slime-body { position: absolute; left: -28px; bottom: 0; width: 56px; transform-origin: 50% 100%; display: block; will-change: transform; }
 .slime-body svg { display: block; }
 .slime-body .eyes-closed { display: none; }
 .slime-body.blink .eyes-open { display: none; }
 .slime-body.blink .eyes-closed { display: inline; }
 .slime-shadow { position: absolute; left: -22px; top: -5px; width: 44px; height: 10px; border-radius: 50%; background: rgba(46,92,32,.28); display: block; }
 .slime-name { position: absolute; left: 0; bottom: 54px; transform: translate(-50%, 4px); white-space: nowrap; pointer-events: none;
-              font-size: 11px; font-weight: 700; color: #fff; background: rgba(28,25,23,.78); padding: 2px 8px; border-radius: 999px;
+              font-size: calc(11px / var(--slime, 1)); font-weight: 700; color: #fff; background: rgba(28,25,23,.78); padding: .18em .73em; border-radius: 999px;
               opacity: 0; transition: opacity .15s ease, transform .15s ease; }
+.slime-more { position: absolute; right: 12px; bottom: 8px; z-index: 250; font-size: 12px; font-weight: 700; color: #fff; background: rgba(28,25,23,.72); padding: 3px 10px; border-radius: 999px; pointer-events: none; }
 .slime.named .slime-name { opacity: 1; transform: translate(-50%, 0); }
 .slime.is-ghost .slime-body svg { opacity: .88; }
 .halloween .slime.is-ghost .self-mark { top: -42px; } /* 魔女の帽子の上に出す */
@@ -173,11 +174,11 @@ body.plain .sheet { border-radius: 28px 28px 0 0; padding-bottom: max(22px, env(
 @keyframes heart-up { 0% { opacity: 0; transform: translate(0, 6px) scale(.6); } 15% { opacity: 1; transform: translate(calc(var(--dx) * .3), -4px) scale(1.1); }
                       100% { opacity: 0; transform: translate(var(--dx), -46px) scale(.9); } }
 .tap-badge { position: absolute; left: 0; bottom: 74px; transform: translateX(-50%); white-space: nowrap; pointer-events: none; z-index: 1;
-             font-family: 'DotGothic16', ui-monospace, monospace; font-size: 13px; line-height: 1; padding: 4px 8px; border-radius: 999px;
+             font-family: 'DotGothic16', ui-monospace, monospace; font-size: calc(13px / var(--slime, 1)); line-height: 1; padding: .3em .6em; border-radius: 999px;
              background: #fff; color: var(--ink-2); box-shadow: 0 2px 6px rgba(28,25,23,.18); }
 .tap-badge.ready { background: #FF6F91; color: #fff; }
 .tap-badge.sent { background: var(--ink); color: #fff; }
-.tap-badge.incoming { background: #FF6F91; color: #fff; font-size: 14px; animation: badge-in .35s cubic-bezier(.3,1.6,.5,1) both; }
+.tap-badge.incoming { background: #FF6F91; color: #fff; font-size: calc(14px / var(--slime, 1)); animation: badge-in .35s cubic-bezier(.3,1.6,.5,1) both; }
 @keyframes badge-in { from { transform: translateX(-50%) scale(.4); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .heart { animation: fade-only .9s ease forwards; } .tap-badge.incoming { animation: none; } }
 
@@ -955,3 +956,6 @@ table.admin-users .rel { margin-right: 4px; }
 .ob-host .av { width: 84px; height: 84px; font-size: 32px; }
 .wifi-setup .row-note { margin: 10px 0 0; }
 .wifi-setup .ws-h + .row-note { margin-top: 0; }
+
+/* 知り合いかも：フレンドが少ない人への一言 */
+.suggest-lead { margin: 0 0 6px; font-size: 13.5px; line-height: 1.6; color: var(--ink-2); }
