@@ -4,7 +4,7 @@ import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { routePath } from "hono/route";
 import type {
-  AddFriendResponse, FriendQrResponse, AdminLogsResponse, AdminSessionResponse, AdminStatsResponse, BestResponse, BestState, BlockResponse, BuildingKey, CheckResponse,
+  AddFriendResponse, AdminGroupsResponse, FriendQrResponse, Group, GroupDetailResponse, GroupInviteResponse, GroupMember, GroupsResponse, AdminLogsResponse, AdminSessionResponse, AdminStatsResponse, BestResponse, BestState, BlockResponse, BuildingKey, CheckResponse,
   DebugDbResponse, FeedbackResponse, InviteResponse, Suggestion, SuggestionsResponse, FriendsResponse, Me, PointItem, PointsResponse, Reaction, ReactionResponse,
   GreetResponse, GreetingsResponse, InsightsResponse, MacAddressView, PushKeyResponse, SlimeColor, UserRef,
 } from "../../shared/app-types.js";
@@ -19,6 +19,7 @@ import { maskMac, normalizeMac } from "./lib/mac.js";
 import { jstDate, sleep } from "./lib/time.js";
 import { awardPoints, isRainy, type VisibleFriend } from "./points.js";
 import type { PushSender } from "./push.js";
+import { createGroups, GROUP, type GroupRow } from "./groups.js";
 import { createInsights } from "./insights.js";
 import { OPS_KEEP, SESSION_DAYS, type FriendshipRow, type MacAddress, type OpsInput, type Repo, type User } from "./repo.js";
 
@@ -294,6 +295,7 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
   const app = new Hono();
   const insights = createInsights(repo.database());
   const friendQr = createFriendQr(repo);
+  const groups = createGroups(repo.database());
 
   const requireAdmin = (c: Parameters<typeof getCookie>[0]) => {
     if (!admin.enabled) fail(503, "admin_unavailable", "管理用パスワードが設定されていません");
@@ -667,18 +669,26 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
    */
   app.get("/v1/friends/suggestions", (c) => {
     const me = requireUser(c, repo);
+    // 同じグループの人が先。フレンドのフレンドでもある人は、1つにまとめる
+    const inGroup = new Map(groups.suggestions(me.id, SUGGESTION_LIMIT).map((g) => [g.otherId, g.names]));
     const suggestions: Suggestion[] = [];
-    for (const row of repo.suggestions(me.id, SUGGESTION_LIMIT)) {
+    const foaf = repo.suggestions(me.id, SUGGESTION_LIMIT);
+    const rows = [
+      ...[...inGroup.keys()].map((id) => foaf.find((r) => r.other_id === id) ?? { other_id: id, via_ids: "" }),
+      ...foaf.filter((r) => !inGroup.has(r.other_id)),
+    ].slice(0, SUGGESTION_LIMIT);
+    for (const row of rows) {
       const other = repo.findById(row.other_id);
       if (!other) continue;
       // 共通のフレンドは、どちらもこちらのフレンドなので名前を出してよい
       const mutual = String(row.via_ids ?? "")
         .split(",")
+        .filter(Boolean)
         .map((id) => repo.findById(Number(id)))
         .filter((u): u is User => Boolean(u))
         // 画面に出すのは名前だけ。写真まで返すと、人数分で重くなる
         .map((u) => ({ userId: u.user_id, displayName: u.display_name ?? "" }));
-      suggestions.push({ ...toRef(other), mutual });
+      suggestions.push({ ...toRef(other), mutual, groups: inGroup.get(other.id) ?? [] });
     }
     const response: SuggestionsResponse = { suggestions };
     return c.json(response);
@@ -721,6 +731,8 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
    */
   /** 24時間に出した申請の時刻。退会し直しても戻らないよう Google アカウントごと（メモリの中だけ。1時間ごとに消す） */
   const requestTimes = new Map<string, number[]>();
+  /** 24時間にグループを作った時刻。数え方は申請と同じ */
+  const groupTimes = new Map<string, number[]>();
   const requestPushSalt = newSecret();
   const senderKey = (u: User) => createHmac("sha256", requestPushSalt).update(u.google_sub).digest("base64url");
   let requestPushes: Array<{ from: string; to: number; at: number; rang: boolean }> = [];
@@ -729,9 +741,9 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
   setInterval(() => {
     forgetOldPushes();
     const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
-    for (const [who, times] of requestTimes) {
+    for (const map of [requestTimes, groupTimes]) for (const [who, times] of map) {
       const rest = times.filter((at) => at > dayAgo);
-      if (rest.length) requestTimes.set(who, rest); else requestTimes.delete(who);
+      if (rest.length) map.set(who, rest); else map.delete(who);
     }
   }, 60 * 60 * 1000).unref();
   const notifyRequest = (from: User, to: User) => {
@@ -894,6 +906,129 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
     if (row) repo.clearBest(row);
     const response: BestResponse = { userId: other.user_id, best: "none" };
     return c.json(response);
+  });
+
+  // ── グループ ──────────────────────────────────────────────
+  const groupView = (g: GroupRow, me: User): Group => ({
+    groupId: g.group_id, name: g.name, inviteKey: g.invite_key,
+    memberCount: groups.countFor(g, me.id), owner: groups.ownerOf(g) === me.id,
+  });
+  /** 入っているグループだけ。入っていないものは、あるかどうかも分からないようにする */
+  const myGroup = (me: User, groupId: string): GroupRow => {
+    const g = groups.byGroupId(groupId);
+    if (!g || !groups.isMember(g, me.id)) fail(404, "group_not_found", "このグループは見つかりません");
+    return g;
+  };
+  const ownGroup = (me: User, groupId: string): GroupRow => {
+    const g = myGroup(me, groupId);
+    if (groups.ownerOf(g) !== me.id) fail(403, "not_group_owner", "まとめ役の人だけができます");
+    return g;
+  };
+  const groupName = (body: unknown): string => {
+    const raw = (body as { name?: unknown } | null)?.name;
+    // 改行や見えない字（向きを変える字など）は、見た目をごまかせるので取り除く
+    const name = typeof raw === "string" ? raw.normalize("NFC").replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u115F\u1160\u3164\uFFA0\u2800]/gu, " ").replace(/\s+/g, " ").trim() : "";
+    if (!name || [...name].length > GROUP.NAME_MAX) fail(400, "invalid_group_name", `グループの名前は1〜${GROUP.NAME_MAX}文字で入力してください`);
+    // リンクを開いた人に見せる名前なので、ほかのサイトへ誘う使い方はさせない
+    if (!/[\p{L}\p{N}]/u.test(name) || /:\/\/|www\.|\.(?:com|net|org|jp|io|app|me|xyz|ly|gl)\b/i.test(name)) fail(400, "invalid_group_name", "この名前は使えません。団体の名前を入れてください");
+    return name;
+  };
+  const checkRoom = (me: User) => {
+    if (groups.listOf(me.id).length >= GROUP.MAX_JOINED) fail(409, "too_many_groups", `入れるグループは${GROUP.MAX_JOINED}個までです`);
+  };
+  const byInvite = (key: unknown): GroupRow => {
+    const g = typeof key === "string" ? groups.byKey(key) : undefined;
+    if (!g) fail(404, "group_invite_not_found", "この招待リンクは使えません。新しいリンクを送ってもらってください");
+    return g;
+  };
+
+  app.get("/v1/groups", (c) => {
+    const me = requireUser(c, repo);
+    const response: GroupsResponse = { groups: groups.listOf(me.id).map((g) => groupView(g, me)) };
+    return c.json(response);
+  });
+
+  app.post("/v1/groups", async (c) => {
+    const me = requireUser(c, repo);
+    const name = groupName(await c.req.json().catch(() => null));
+    checkRoom(me);
+    // 作って抜けるのを繰り返しても戻らないよう、申請と同じ数え方をする
+    const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+    const made = (groupTimes.get(senderKey(me)) ?? []).filter((at) => at > dayAgo);
+    if (made.length >= GROUP.CREATE_PER_DAY) {
+      fail(429, "too_many_groups_today", "今日はもうグループを作れません。明日またお願いします");
+    }
+    groupTimes.set(senderKey(me), [...made, Date.now()]);
+    return c.json(groupView(groups.create(name, me.id), me), 201);
+  });
+
+  /** 招待リンクの中身を見る。まだ入らない。メンバーの名前も人数も返さない（人数から、ブロックされていると分かることがある） */
+  app.get("/v1/group-invites/:key", (c) => {
+    const me = requireUser(c, repo);
+    const g = byInvite(c.req.param("key"));
+    const response: GroupInviteResponse = { groupId: g.group_id, name: g.name, joined: groups.isMember(g, me.id) };
+    return c.json(response);
+  });
+
+  app.post("/v1/group-invites/:key/join", (c) => {
+    const me = requireUser(c, repo);
+    const g = byInvite(c.req.param("key"));
+    if (!groups.isMember(g, me.id)) {
+      checkRoom(me);
+      if (groups.realCount(g) >= GROUP.MAX_MEMBERS) fail(409, "group_full", "このグループは人数がいっぱいです");
+      groups.join(g, me.id);
+    }
+    return c.json(groupView(g, me));
+  });
+
+  app.get("/v1/groups/:groupId", (c) => {
+    const me = requireUser(c, repo);
+    const g = myGroup(me, c.req.param("groupId"));
+    const members = groups.memberIds(g, me.id).flatMap((id): GroupMember[] => {
+      const other = repo.findById(id);
+      if (!other) return [];
+      const row = id === me.id ? undefined : repo.getFriendship(me.id, id);
+      const relation: GroupMember["relation"] = id === me.id ? "me"
+        : repo.isBlocking(me.id, id) ? "blocked"
+        : row?.status === "friends" ? "friends"
+        : row?.status === "pending" ? (row.requested_by === me.id ? "requested" : "incoming")
+        : "none";
+      return [{ ...toRef(other), relation }];
+    });
+    const response: GroupDetailResponse = { group: groupView(g, me), members };
+    return c.json(response);
+  });
+
+  app.patch("/v1/groups/:groupId", async (c) => {
+    const me = requireUser(c, repo);
+    const g = ownGroup(me, c.req.param("groupId"));
+    groups.rename(g, groupName(await c.req.json().catch(() => null)));
+    return c.json(groupView(groups.byGroupId(g.group_id)!, me));
+  });
+
+  /** 招待リンクを作り直す（前のリンクは使えなくなる） */
+  app.post("/v1/groups/:groupId/invite-key", (c) => {
+    const me = requireUser(c, repo);
+    const g = ownGroup(me, c.req.param("groupId"));
+    groups.newKey(g);
+    return c.json(groupView(groups.byGroupId(g.group_id)!, me));
+  });
+
+  app.delete("/v1/groups/:groupId/members/me", (c) => {
+    const me = requireUser(c, repo);
+    groups.remove(myGroup(me, c.req.param("groupId")), me.id);
+    return c.body(null, 204);
+  });
+
+  /** メンバーを外す。同じリンクで戻ってこられないよう、リンクも作り直す */
+  app.delete("/v1/groups/:groupId/members/:userId", (c) => {
+    const me = requireUser(c, repo);
+    const g = ownGroup(me, c.req.param("groupId"));
+    const other = repo.findByUserId(c.req.param("userId"));
+    if (!other || other.id === me.id || !groups.memberIds(g, me.id).includes(other.id)) fail(404, "member_not_found", "このメンバーは見つかりません");
+    groups.remove(g, other.id);
+    groups.newKey(g);
+    return c.json(groupView(groups.byGroupId(g.group_id)!, me));
   });
 
   // ── ブロック ──────────────────────────────────────────────
@@ -1112,6 +1247,20 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
     requireAdmin(c);
     const response: AdminLogsResponse = { events: repo.recentOps(), kept: OPS_KEEP };
     return c.json(response);
+  });
+
+  app.get("/v1/admin/groups", (c) => {
+    requireAdmin(c);
+    const response: AdminGroupsResponse = { groups: groups.listAll() };
+    return c.json(response);
+  });
+  /** 偽の団体名などのグループを消す。メンバーどうしのフレンドは残る */
+  app.delete("/v1/admin/groups/:groupId", (c) => {
+    requireAdmin(c);
+    const g = groups.byGroupId(c.req.param("groupId"));
+    if (!g) fail(404, "group_not_found", "このグループは見つかりません");
+    groups.destroy(g);
+    return c.body(null, 204);
   });
 
   /** 管理画面のDB表。/debug/db に、メール・問い合わせ・アクセス数を足したもの。 */

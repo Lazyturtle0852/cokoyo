@@ -71,7 +71,34 @@ export interface Friend extends UserRef {
  */
 export interface Suggestion extends UserRef {
   mutual: UserRef[];
+  /** 同じグループの名前。グループでつながっていなければ空 */
+  groups: string[];
 }
+
+/** グループ（サークル・研究会など）。招待リンクから入った人どうしが「知り合いかも」に出る */
+export interface Group {
+  groupId: string;
+  name: string;
+  /** 招待リンクに載せる鍵。メンバーならだれでも見られる */
+  inviteKey: string;
+  /** あなたから見えるメンバーの人数（あなたを含む） */
+  memberCount: number;
+  /** あなたがまとめ役か（名前の変更・リンクの作り直し・メンバーを外すことができる） */
+  owner: boolean;
+}
+export interface GroupsResponse { groups: Group[] }
+
+/** none: 申請できる  requested: 申請中  incoming: 相手から申請が来ている  blocked: 自分がブロックしている（まとめ役にだけ出る） */
+export interface GroupMember extends UserRef {
+  relation: "me" | "friends" | "requested" | "incoming" | "none" | "blocked";
+}
+export interface GroupDetailResponse { group: Group; members: GroupMember[] }
+
+/** 招待リンクを開いた人に、入る前に見せるもの。メンバーの名前と人数は、入るまで見せない */
+export interface GroupInviteResponse { groupId: string; name: string; joined: boolean }
+
+/** 管理画面のグループ一覧（新しい順） */
+export interface AdminGroupsResponse { groups: Array<{ groupId: string; name: string; createdAt: string; members: number }> }
 
 export interface SuggestionsResponse {
   suggestions: Suggestion[];
@@ -279,6 +306,9 @@ export interface InsightsResponse {
     colorUsers: number;
     hiddenUsers: number;
     notDiscoverableUsers: number;
+    /** グループの数と、どれかのグループに入っている人数 */
+    groups: number;
+    groupUsers: number;
     /** 直近の平日5日の回数 */
     greets5d: number;
     reactions5d: number;

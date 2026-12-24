@@ -455,6 +455,8 @@ export function createRepo(db: Db) {
         q.deleteAccessOf.run(userId);
         q.forgetNameInPoints.run(userId);
         q.deleteUser.run(userId);
+        // その人しかいなかったグループは残さない
+        db.exec("DELETE FROM user_groups WHERE id NOT IN (SELECT group_ref FROM user_group_members)");
         db.exec("COMMIT");
       } catch (error) { db.exec("ROLLBACK"); throw error; }
     },

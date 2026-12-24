@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client';
-import type { AdminLogsResponse, AdminStatsResponse, DbTable, OpsEvent } from '../api/types';
+import type { AdminGroupsResponse, AdminLogsResponse, AdminStatsResponse, DbTable, OpsEvent } from '../api/types';
 import { DbTables } from '../demo/DbPanel';
 
 type Daily = AdminStatsResponse['daily'][number];
@@ -75,6 +75,8 @@ export function Dashboard() {
           <Users users={stats.users} />
         </>
       )}
+
+      <Groups />
 
       {logs && <Logs logs={logs} />}
 
@@ -350,6 +352,34 @@ function Users({ users }: { users: AdminStatsResponse['users'] }) {
           </tbody>
         </table>
       </div>
+    </section>
+  );
+}
+
+// ── グループ ──────────────────────────────────────────────────
+function Groups() {
+  const [groups, setGroups] = useState<AdminGroupsResponse['groups'] | null>(null);
+  const load = useCallback(() => { api.adminGroups().then((r) => setGroups(r.groups)).catch(() => setGroups(null)); }, []);
+  useEffect(load, [load]);
+  if (!groups) return null;
+  const remove = async (g: AdminGroupsResponse['groups'][number]) => {
+    if (!window.confirm(`「${g.name}」（${g.members}人）を消しますか？ 元に戻せません。メンバーどうしのフレンドは、そのまま残ります。`)) return;
+    try { await api.adminDeleteGroup(g.groupId); } catch (e) { window.alert((e as Error).message); }
+    load();
+  };
+  return (
+    <section className="panel">
+      <h2>グループ（{groups.length}個）</h2>
+      <p className="desc">利用者が作ったサークル・研究会などのグループ。新しい順。実在の団体をかたるなど、困る名前のものは消せます。</p>
+      {groups.length === 0 ? <p className="empty">まだありません。</p> : (
+        <div className="simwrap"><table className="sim dbt-table">
+          <thead><tr><th>名前</th><th>人数</th><th>作った日</th><th></th></tr></thead>
+          <tbody>{groups.map((g) => (
+            <tr key={g.groupId}><td>{g.name}</td><td className="num">{fmt(g.members)}</td><td>{dateTime(g.createdAt)}</td>
+              <td><button type="button" className="ghost" onClick={() => void remove(g)}>消す</button></td></tr>
+          ))}</tbody>
+        </table></div>
+      )}
     </section>
   );
 }

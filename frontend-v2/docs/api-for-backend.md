@@ -44,7 +44,12 @@ MAC は 12 桁の 16 進数または `:` / `-` 区切り。アカウント間で
 | `GET /me/friend-qr` | 自分の QR に入れる短時間だけ有効な合言葉。`{token, expiresInMs}`。QR を見せている間、アプリが取り直す |
 | `POST /friends` | `{shareKey, via: "qr"\|"link", qrToken?}`。QR は `qrToken` が有効なら即時成立（201）、無い・切れているときは申請（202）。リンクは申請。`{userId, via: "suggestion"}` は「知り合いかも」からの申請。MAC 検索は不可 |
 | `GET /invites/:shareKey` | 招待リンク・QR の相手を調べる（申請はしない）。`{user: UserRef, relation: "none"\|"friends"\|"requested"\|"incoming"}`。自分は 400、見つからない 404、こちらがブロック中は 409。相手にブロックされていても分からないよう普通に返す |
-| `GET /friends/suggestions` | 「知り合いかも」。`{suggestions: [{userId, displayName, avatar?, mutual: UserRef[]}]}` |
+| `GET /friends/suggestions` | 「知り合いかも」。`{suggestions: [{userId, displayName, avatar?, mutual: UserRef[], groups: string[]}]}` |
+| `GET /groups`・`POST /groups` | 入っているグループの一覧・`{name}` で作る（201）。1日5個まで |
+| `GET /groups/:groupId` | `{group, members: [{...UserRef, relation}]}`。入っていなければ 404 |
+| `PATCH /groups/:groupId`・`POST /groups/:groupId/invite-key`・`DELETE /groups/:groupId/members/:userId` | 名前の変更・リンクの作り直し・メンバーを外す。まとめ役だけ（ほかは 403） |
+| `DELETE /groups/:groupId/members/me` | 抜ける。204 |
+| `GET /group-invites/:key`・`POST /group-invites/:key/join` | 招待リンクの中身（名前だけ）・入る |
 | `POST /friend-requests/:requestId/accept` / `decline` | 申請の承認・拒否 |
 | `POST` / `DELETE /friends/:userId/best` | ベストフレンド申請・解除 |
 | `POST` / `DELETE /friends/:userId/block` | ブロック・解除。ブロックすると、自分からその相手に出していた申請は取り下げる |

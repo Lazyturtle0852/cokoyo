@@ -1,6 +1,6 @@
 // 知り合いかも（フレンドタブ）
 //
-// 出すのは、フレンドのフレンド。共通のフレンドの名前を出す（申請するかどうかを決められるのは、そこなので）。
+// 出すのは、同じグループの人と、フレンドのフレンド。グループか共通のフレンドの名前を出す（申請するかどうかを決められるのは、そこなので）。
 // フレンドが少ないとアプリを使う理由ができないので、FEW_FRIENDS 人になるまでは、タブのいちばん上に出す。
 // 「出さない」を押した相手は、この端末では二度と出さない。
 
@@ -27,6 +27,8 @@ const addHidden = (userId: string) => {
   catch { /* 保存できない環境 */ }
 };
 
+/** 「〇〇研究会の人」 */
+const groupLine = (s: Suggestion) => `${s.groups[0]}${s.groups.length > 1 ? 'など' : ''}の人`;
 /** 「佐藤さん・田中さんのフレンド」。多いときは3人まで出して「ほか」でとめる */
 function mutualLine(s: Suggestion): string {
   const names = s.mutual.map((u) => `${u.displayName}さん`);
@@ -35,7 +37,7 @@ function mutualLine(s: Suggestion): string {
 }
 
 export function Suggestions() {
-  const { friends, run, reloadFriends, showToast } = useApp();
+  const { friends, groups, run, reloadFriends, showToast } = useApp();
   const [list, setList] = useState<Suggestion[] | null>(null);
   const [all, setAll] = useState(false);
   const [hidden, setHidden] = useState<string[]>(readHidden);
@@ -44,7 +46,7 @@ export function Suggestions() {
   const load = useCallback(() => {
     api.getSuggestions(true).then((r) => setList(r.suggestions)).catch(() => setList([]));
   }, []);
-  useEffect(load, [load, friends?.friends.length]);
+  useEffect(load, [load, friends?.friends.length, friends?.requests.outgoing.length, groups]);
 
   const shown = (list ?? []).filter((s) => !hidden.includes(s.userId));
   if (!shown.length) return null;
@@ -73,7 +75,8 @@ export function Suggestions() {
             <Avatar userId={s.userId} name={s.displayName} avatar={s.avatar} off />
             <div className="fbody">
               <div className="fname">{s.displayName}</div>
-              <div className="fmeta">{mutualLine(s)}</div>
+              {s.groups.length > 0 && <div className="fmeta">{groupLine(s)}</div>}
+              {s.mutual.length > 0 && <div className="fmeta">{mutualLine(s)}</div>}
             </div>
             <div className="req-actions">
               <button className="mini-btn primary" onClick={() => void request(s)}>申請</button>
@@ -85,7 +88,7 @@ export function Suggestions() {
           <button className="btn btn-quiet" onClick={() => setAll(true)}>ほかの{shown.length - head.length}人も見る</button>
         )}
         <p className="row-note">
-          共通のフレンドがいる人を出しています。相手には、あなたがここを見たことは伝わりません。
+          同じグループの人と、共通のフレンドがいる人を出しています。相手には、あなたがここを見たことは伝わりません。
           自分を出したくないときは、設定タブの「知り合いかもに出す」をオフにしてください。
         </p>
       </div>

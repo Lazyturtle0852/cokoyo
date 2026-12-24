@@ -5,7 +5,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError, callLog, rememberLoginEmail } from '../api/client';
-import type { CheckResponse, FriendsResponse, Greeting, InviteResponse, Me, PointsResponse } from '../api/types';
+import type { CheckResponse, FriendsResponse, Greeting, Group, InviteResponse, Me, PointsResponse } from '../api/types';
 import { createCampusField, setSlimeColors, type CampusField } from '../field/campusField';
 import { clearPendingInvite, pendingInvite, takeInviteFromUrl } from './invite';
 import { onOpenFriends, resyncPush, takeOpenFriends } from './push';
@@ -44,6 +44,10 @@ interface AppState {
   invite: { shareKey: string; user: InviteResponse['user']; incoming: boolean } | null;
   /** フレンドから届いている「YO！」（新しい順）。空でなければ在校確認をすすめる */
   greetings: Greeting[];
+  /** 入っているグループ。まだ読んでいなければ null */
+  groups: Group[] | null;
+  /** 開いているグループの画面 */
+  openGroupId: string | null;
 }
 
 interface AppActions {
@@ -67,6 +71,9 @@ interface AppActions {
   check(quiet?: boolean): Promise<CheckResponse | undefined>;
   toggleHide(): Promise<void>;
   reloadFriends(silent?: boolean): Promise<void>;
+  reloadGroups(): Promise<void>;
+  openGroup(groupId: string): void;
+  closeGroup(): void;
   setMe(me: Me): void;
   /** 招待の相手に申請する（相手から申請が来ていれば、その場でフレンドになる） */
   acceptInvite(): Promise<void>;
@@ -243,6 +250,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [goLogin, showToast]);
 
   const reloadFriends = useCallback(async (silent = false) => { setFriends(await api.getFriends(silent)); }, []);
+  const [groups, setGroups] = useState<Group[] | null>(null);
+  const [openGroupId, setOpenGroupId] = useState<string | null>(null);
+  const reloadGroups = useCallback(async () => { try { setGroups((await api.getGroups(true)).groups); } catch { /* 前のまま。次に開いたときに取り直す */ } }, []);
+  const openGroup = useCallback((groupId: string) => { setMapOpen(false); setTabState('friends'); setOpenGroupId(groupId); }, []);
+  const closeGroup = useCallback(() => setOpenGroupId(null), []);
 
   // 開いたままのときに、フレンド申請の通知が押された
   useEffect(() => {
@@ -489,7 +501,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [view, restart]);
 
   const value = useMemo<Ctx>(() => ({
-    view, initialDisplayName, error, tab, me, friends, points, lastCheck, presenceDiff, checking, sheet, mapOpen, displayTotal, toast, invite, greetings,
+    view, initialDisplayName, error, tab, me, friends, points, lastCheck, presenceDiff, checking, sheet, mapOpen, displayTotal, toast, invite, greetings, groups, openGroupId,
     field, counter, screenRef,
     // タブを移ると地図は閉じる
     setTab: (t) => { setMapOpen(false); setTabState(t); },
@@ -504,6 +516,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     check,
     toggleHide,
     reloadFriends,
+    reloadGroups,
+    openGroup,
+    closeGroup,
     setMe: (m) => setMe(m),
     acceptInvite,
     dismissInvite,
@@ -519,7 +534,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     refresh,
     restart,
     restartFromOnboarding: () => { void api.logout().finally(() => { setTabState('home'); goLogin(); }); },
-  }), [view, initialDisplayName, error, tab, me, friends, points, lastCheck, presenceDiff, checking, sheet, mapOpen, displayTotal, toast, invite, greetings,
+  }), [view, initialDisplayName, error, tab, me, friends, points, lastCheck, presenceDiff, checking, sheet, mapOpen, displayTotal, toast, invite, greetings, groups, openGroupId, reloadGroups, openGroup, closeGroup,
     field, forgetCheck, showToast, run, check, toggleHide, reloadFriends, acceptInvite, dismissInvite, answerGreeting, dismissGreeting, loadAll, refresh, restart, goLogin]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

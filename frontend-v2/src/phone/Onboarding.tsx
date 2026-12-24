@@ -1,4 +1,4 @@
-// はじめての登録（表示名 → 誘ってくれた人への申請 → 端末 → ホーム画面に追加）。
+// はじめての登録（表示名 → 誘ってくれた人への申請 → グループ → 端末 → ホーム画面に追加）。
 //
 // 表示名を送った時点で登録は終わる。そのあとは、どこでやめてもホームから続きができる。
 //
@@ -9,16 +9,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { useInstall } from '../app/install';
-import { clearPendingInvite, pendingInvite } from '../app/invite';
+import { clearPendingGroup, clearPendingInvite, pendingGroup, pendingInvite } from '../app/invite';
 import { api, callLog, type ApiError } from '../api/client';
-import type { InviteResponse } from '../api/types';
+import type { GroupDetailResponse, GroupInviteResponse, InviteResponse } from '../api/types';
 import { DeviceSetup } from './DeviceSetup';
+import { GroupMembers, joinNote } from './Groups';
 import { InstallStep } from './Install';
 import { markNewsSeen } from './NewsCard';
 import { Avatar } from './ui';
 import { jp } from './jp';
 
-type Step = 'name' | 'invite' | 'device' | 'install';
+type Step = 'name' | 'invite' | 'group' | 'device' | 'install';
 
 export function Onboarding() {
   const { completeRegistration, finishOnboarding, initialDisplayName, friends, me } = useApp();
@@ -26,11 +27,32 @@ export function Onboarding() {
   const [step, setStep] = useState<Step>('name');
   const [name, setName] = useState(initialDisplayName);
   const [host, setHost] = useState<(InviteResponse & { key: string }) | null>(null);
+  const [group, setGroup] = useState<(GroupInviteResponse & { key: string }) | null>(null);
+  const [joined, setJoined] = useState<GroupDetailResponse | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
   useEffect(() => { contentRef.current?.scrollTo({ top: 0 }); }, [step]);
   const go = (next: Step) => { setError(''); setStep(next); };
+
+  // グループの招待リンクから来た人は、端末の前に聞く（知っている人に、その場で申請できるように）
+  const toGroupOrDevice = async () => {
+    const key = pendingGroup();
+    const found = key ? await api.getGroupInvite(key).catch(() => null) : null;
+    setGroup(found && { ...found, key });
+    go(found && !found.joined ? 'group' : 'device');
+  };
+  const joinGroup = async () => {
+    if (busy || !group) return;
+    setBusy(true); setError('');
+    callLog.begin('グループに入る');
+    try {
+      const g = await api.joinGroup(group.key);
+      clearPendingGroup();
+      setJoined(await api.getGroup(g.groupId));
+    } catch (e) { setError((e as ApiError).message); }
+    finally { setBusy(false); }
+  };
 
   const finish = () => { markNewsSeen(); finishOnboarding('home'); };
   const afterDevice = () => (canOffer ? go('install') : finish());
@@ -47,7 +69,8 @@ export function Onboarding() {
       // 招待の相手が見つからなくても、登録は止めない（預かりは残るので、ホームに入ったところでもう一度確かめる）
       const found = key ? await api.getInvite(key).catch(() => null) : null;
       setHost(found && { ...found, key });
-      go(found && (found.relation === 'none' || found.relation === 'incoming') ? 'invite' : 'device');
+      if (found && (found.relation === 'none' || found.relation === 'incoming')) go('invite');
+      else await toGroupOrDevice();
     } catch (e) { setError((e as ApiError).message); }
     finally { setBusy(false); }
   };
@@ -59,7 +82,7 @@ export function Onboarding() {
     try {
       if (yes && host) { await api.addFriend(host.key, 'link'); await completeRegistration(); }
       clearPendingInvite();
-      go('device');
+      await toGroupOrDevice();
     } catch (e) { setError((e as ApiError).message); }
     finally { setBusy(false); }
   };
@@ -92,6 +115,24 @@ export function Onboarding() {
           {busy ? '送っています…' : relation === 'incoming' ? 'フレンドになる' : 'フレンド申請する'}
         </button>
         <button className="btn btn-quiet" onClick={() => void answerInvite(false)} disabled={busy}>今はしない</button>
+      </div>
+    );
+  }
+
+  if (step === 'group' && group) {
+    const others = joined?.members.filter((m) => m.relation !== 'me') ?? [];
+    return jp(
+      <div className={`content ob${joined ? '' : ' ob-done'}`} ref={contentRef}>
+        <h2 className="ob-title">{joined ? (others.length ? '知っている人に申請しよう' : `「${group.name}」に入りました`) : `「${group.name}」からの招待です`}</h2>
+        <p className="ob-lead">{joined
+          ? (others.length ? '承認されると、おたがいがキャンパスにいるか分かります。' : 'メンバーが増えると、フレンドの画面の「知り合いかも」に出ます。')
+          : joinNote(group)}</p>
+        {joined && others.length > 0 && <div className="card"><GroupMembers members={others} onRequested={async () => { setJoined(await api.getGroup(joined.group.groupId)); await completeRegistration(); }} /></div>}
+        <p className="field-err" role="alert">{error}</p>
+        {joined ? <button className="btn btn-primary" onClick={() => go('device')}>つぎへ</button> : <>
+          <button className="btn btn-primary" onClick={() => void joinGroup()} disabled={busy}>{busy ? '入っています…' : 'グループに入る'}</button>
+          <button className="btn btn-quiet" onClick={() => { clearPendingGroup(); go('device'); }} disabled={busy}>今はしない</button>
+        </>}
       </div>
     );
   }
