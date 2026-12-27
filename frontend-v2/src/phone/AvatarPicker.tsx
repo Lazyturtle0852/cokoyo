@@ -119,7 +119,6 @@ export function AvatarPicker() {
       <Avatar userId={me.userId} name={me.displayName} avatar={me.avatar} />
       <div className="avatar-edit-body">
         <div className="k">アイコン</div>
-        <p className="row-note">フレンドの一覧に、丸く切り抜いて出ます。</p>
         <div className="inline-actions">
           <button className="mini-btn primary" disabled={busy} onClick={() => file.current?.click()}>
             {me.avatar ? '写真を変える' : '写真を選ぶ'}

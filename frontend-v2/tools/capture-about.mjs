@@ -70,6 +70,7 @@ try {
   await wait(5500); // スライムが降りて、ポイントが足されるまで
   await shot('home');
 
+  await screen.getByRole('button', { name: '今日の獲得' }).click(); // 内訳は、開くまで閉じている
   await scrollToSection('今日の獲得');
   await shot('points');
   await scrollToTop();

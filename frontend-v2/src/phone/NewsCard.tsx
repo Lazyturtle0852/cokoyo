@@ -24,9 +24,9 @@ export function NewsCard() {
     <div className="card news-card" role="note">
       <p className="news-title">新しくできるようになったこと</p>
       <ul className="news-list">
-        <li>サークルや研究会のグループを作れます。リンクから入った人どうしが「知り合いかも」に出やすくなります（フレンドの画面から）。</li>
-        <li>「知り合いかも」に、フレンドのフレンドがもっと出るようになりました。自分を出したくないときは、設定でオフにできます。</li>
-        <li>通知をオンにしている人には、フレンド申請が届いたときも知らせます。設定でオフにすると、YO！の通知も止まります。</li>
+        <li>サークルや研究会のグループを作れます</li>
+        <li>「知り合いかも」に出る人が増えました（設定でオフにできます）</li>
+        <li>フレンド申請も、通知で届きます</li>
       </ul>
       <div className="inline-actions">
         <button className="mini-btn primary" onClick={close}>OK</button>

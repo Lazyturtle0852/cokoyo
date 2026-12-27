@@ -53,10 +53,10 @@ export function Home() {
   const hint = noDevice
     ? '登録すると、来た日にポイントも入ります'
     : stale
-    ? `${minutes}分前の確認です。もう一度確認してください`
+    ? `${minutes}分前の様子です`
     : me.hidden
-    ? 'かくれんぼ中は来校ポイントだけ入ります（マッチは入りません）'
-    : 'キャンパス外でもフレンドの様子は見られます（ポイントはキャンパスでだけ）';
+    ? 'かくれんぼ中は、来校ポイントだけ入ります'
+    : '';
 
   const results = new Map((lc?.friends ?? []).map((f) => [f.userId, f]));
   const awardedNow = new Map(fresh ? lc!.points.awarded.filter((a) => a.userId).map((a) => [a.userId as string, a]) : []);
@@ -108,7 +108,7 @@ export function Home() {
             <button className="btn btn-quiet" onClick={openDevices}>登録した端末を見る</button>
           </details>
         )}
-        <p className={`btn-hint${stale && !noDevice ? ' stale' : ''}`}>{hint}</p>
+        {hint && <p className={`btn-hint${stale && !noDevice ? ' stale' : ''}`}>{hint}</p>}
       </div>
 
       {canGreet && seen.length > 0 && <PushNudge friend={seen[0].displayName} />}
@@ -132,8 +132,6 @@ export function Home() {
                 : <span className="chip normal">+{a.pts}</span>;
             } else if (came.has(f.userId)) {
               chip = <span className="chip came">来た</span>;
-            } else if (fresh && matchedToday.has(f.userId)) {
-              chip = <span className="chip done">獲得済み</span>;
             }
           } else if (left.has(f.userId)) {
             chip = <span className="chip left">帰った</span>;
@@ -145,28 +143,27 @@ export function Home() {
               <div className="fbody">
                 <div className="fname">{f.displayName}{f.best === 'best' && <span className="star">ベスト</span>}</div>
                 <div className={`fmeta${r?.present ? ' live' : ''}`}>{meta}</div>
-                {canGreet && r?.present && (
-                  <button className="share-btn" aria-label={`${f.displayName}さんにYO！する（わたしもキャンパスにいると知らせる）`}
-                    onClick={() => void greet(f.userId, f.displayName)}><Icon.Greet />YO！</button>
-                )}
               </div>
               {chip}
+              {canGreet && r?.present && (
+                <button className="share-btn" aria-label={`${f.displayName}さんにYO！する（わたしもキャンパスにいると知らせる）`}
+                  onClick={() => void greet(f.userId, f.displayName)}><Icon.Greet />YO！</button>
+              )}
             </div>
           );
         })}
       </div>
 
-      {liveCount > 0 && <p className="footnote tap-hint">上のスライムを連打すると、そのフレンドに「つんつん」が届きます。{canGreet && '「YO！」で、あなたもキャンパスにいることをそのフレンドに知らせられます'}</p>}
+      {liveCount > 0 && <p className="footnote tap-hint">スライムを連打すると「つんつん」が届きます</p>}
       </Section>
 
-      <div className="sec"><h3>今日の獲得</h3></div>
+      <Section id="home.points" title="今日の獲得" aside={`+${today.total.toLocaleString()}pt`} defaultOpen={false}>
       <div className="card">
-        <div className="pt-head"><span className="pt-label">今日</span><span className="pt-value">{today.total.toLocaleString()}<small>pt</small></span></div>
         {today.items.length
           ? today.items.map((i, n) => <div className="pt-row" key={n}><span>{i.label}</span><span className="n">+{i.pts.toLocaleString()}</span></div>)
           : <div className="pt-empty">キャンパスで「ポイント獲得」を押すと入ります</div>}
-        <div className="pt-foot"><span>累計</span><span>{points.total.toLocaleString()} pt</span></div>
       </div>
+      </Section>
 
       <HideCard />
     </>

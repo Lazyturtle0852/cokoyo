@@ -41,7 +41,7 @@ export function GroupsCard() {
     <Section id="friends.groups" title="グループ" aside={groups.length ? `${groups.length}個` : undefined}>
       <div className="card">
         {groups.length === 0 && !making && (
-          <p className="suggest-lead">サークルや研究会でグループを作り、リンクをグループLINEに送ると、入った人どうしが「知り合いかも」に出やすくなります。</p>
+          <p className="suggest-lead">サークルや研究会の人を、まとめて誘えます</p>
         )}
         {groups.map((g) => (
           <button className="group-row" key={g.groupId} onClick={() => openGroup(g.groupId)}>
@@ -54,7 +54,7 @@ export function GroupsCard() {
             <label className="field-label" htmlFor="groupName">グループの名前</label>
             <input className="field" id="groupName" maxLength={NAME_MAX} placeholder="例）〇〇研究会" value={name} autoComplete="off" autoFocus
               onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && name.trim()) void make(); }} />
-            <p className="row-note">リンクを開いた人に、この名前が見えます。</p>
+            <p className="row-note">リンクを開いた人に見えます</p>
             <div className="inline-actions">
               <button className="mini-btn primary" onClick={() => void make()} disabled={!name.trim()}>作る</button>
               <button className="mini-btn" onClick={() => setMaking(false)}>やめる</button>
@@ -155,7 +155,7 @@ export function GroupSheet() {
             <div className="grab" />
             <h4 id="groupTitle">{g?.name ?? 'グループ'}</h4>
             {!data || !g ? <p className="lead">読み込んでいます…</p> : <>
-              <p className="lead">{g.memberCount}人が入っています。入っただけでは、キャンパスにいるかは見えません。フレンドになると見えます。</p>
+              <p className="lead">{g.memberCount}人。フレンドになると、キャンパスにいるか見えます。</p>
 
               {g.memberCount > 1 && <GroupMembers members={data.members} onRequested={refresh} onRemove={g.owner && manage ? setArmed : undefined}
                 removing={armed && typeof armed === 'object' ? armed.userId : undefined}
@@ -170,13 +170,12 @@ export function GroupSheet() {
                 ) : null} />}
 
               <h5 className="group-h">メンバーを増やす</h5>
-              <p className="row-note">リンクをグループLINEに送ってください。リンクを知っている人はだれでも入れるので、SNSには載せないでください。</p>
+              <p className="row-note">グループLINEなどに送ってください。だれでも入れるので、SNSには載せないでください。</p>
               {canShare && <button className="btn btn-primary" onClick={() => void send()}>招待リンクを送る</button>}
               <button className={`btn ${canShare ? 'btn-quiet' : 'btn-primary'}`} onClick={() => void copy()}>招待リンクをコピー</button>
               <details className="manual">
                 <summary>集まっている人にQRで見せる</summary>
                 <div className="qr" aria-label="このグループの招待QRコード"><QRCodeSVG value={link} size={184} level="M" fgColor="#1C1917" bgColor="#FFFFFF" /></div>
-                <p className="row-note">スマホのふつうのカメラで読み取ってもらいます。</p>
               </details>
 
               {g.owner && (

@@ -109,7 +109,7 @@ export function AddFriendSheet() {
 
             {sheet.mode === 'show' && (
               <>
-                <p className="lead">目の前の相手に読み取ってもらいます。読み取ると、すぐにフレンドになります。</p>
+                <p className="lead">読み取ってもらうと、すぐフレンドになります</p>
                 <div className="qr" aria-label="あなたのQRコード">
                   {myQr.state === 'loading'
                     ? <span className="row-note">QRを準備しています…</span>
@@ -126,7 +126,7 @@ export function AddFriendSheet() {
 
             {sheet.mode === 'scan' && (
               <>
-                <p className="lead">相手の「フレンドを追加」に出ているQRを読み取ります。カメラで読み取ると、すぐにフレンドになります。</p>
+                <p className="lead">相手の「フレンドを追加」のQRを読み取ります</p>
                 <QrScanner onKey={(key, from, qrToken) => {
                   if (key === me.shareKey) { showToast('これはあなた自身のQRコードです'); return; }
                   // 写真やストーリーズのQRは、目の前の相手とは限らないので申請にする
@@ -151,7 +151,7 @@ export function AddFriendSheet() {
 
             {sheet.mode === 'link' && (
               <>
-                <p className="lead">LINE などで招待リンクを送ります。相手が開いて申請し、あなたが承認するとフレンドになります。</p>
+                <p className="lead">相手から申請が届いたら、承認するとフレンドになります</p>
                 <div className="linkbox mono">{link}</div>
                 {canShare && <button className="btn btn-primary" onClick={() => void sendLink()}>招待リンクを送る</button>}
                 <button className={`btn ${canShare ? 'btn-quiet' : 'btn-primary'}`} onClick={() => void copy(link, '招待リンクをコピーしました')}>
@@ -165,7 +165,7 @@ export function AddFriendSheet() {
                   </div>
                   <button className="mini-btn" onClick={() => void copy(me.shareKey, '共有キーをコピーしました')}>コピー</button>
                 </div>
-                <p className="note">リンクが開けない相手には、このキーを伝えて「相手の共有キーを入力」から申請してもらえます。</p>
+                <p className="note">リンクが開けない相手には、このキーを伝えてください</p>
 
                 <div className="sns">
                   <p className="sns-cap">SNSで知らせる</p>

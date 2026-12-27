@@ -8,7 +8,6 @@ import { useApp } from '../app/AppContext';
 import { api } from '../api/client';
 import { SLIME_COLORS, type SlimeColor } from '../api/types';
 import { selfColor, slimeSvg } from '../field/campusField';
-import { jp } from './jp';
 
 const NAMES: Record<SlimeColor, string> = {
   orange: 'オレンジ', sky: 'みずいろ', green: 'みどり', red: 'あか', purple: 'むらさき',
@@ -40,9 +39,6 @@ export function SlimeColorPicker() {
           );
         })}
       </div>
-      {jp(<p className="row-note">{me.color
-        ? 'フレンドの画面でも、あなたのスライムとアイコンがこの色で出ます'
-        : '選ぶと、フレンドの画面でもあなたのスライムとアイコンがその色になります'}</p>)}
     </div>
   );
 }
