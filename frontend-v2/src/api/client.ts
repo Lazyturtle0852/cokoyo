@@ -168,6 +168,8 @@ export const api = {
   // 在校確認とポイント
   // ポイントは1日1回（マッチは相手ごとに1日1回）しか入らないので、二重に届いても増えない
   check: (silent = false) => request<CheckResponse>('POST', '/v1/checks', undefined, silent, true),
+  /** 様子を見るだけ。ポイントは入らない */
+  look: () => request<CheckResponse>('GET', '/v1/presence', undefined, true),
   getPoints: (silent = false) => request<PointsResponse>('GET', '/v1/points', undefined, silent),
 
   // フレンド
