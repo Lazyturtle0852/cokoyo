@@ -8,13 +8,10 @@ import { feedbackFormUrl } from '../config';
 export function Feedback() {
   return (
     <>
-      <p className="row-note">
-        使いにくいところ、動かないところ、ほしい機能があれば教えてください。作っている学生に直接届きます。
-      </p>
+      <p className="row-note">作っている学生に直接届きます</p>
       <a className="btn btn-quiet" href={feedbackFormUrl} target="_blank" rel="noopener noreferrer">
         問い合わせフォームを開く
       </a>
-      <p className="row-note">Google フォームが開きます。</p>
     </>
   );
 }

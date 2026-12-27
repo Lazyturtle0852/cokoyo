@@ -104,7 +104,7 @@ body.plain .sheet { border-radius: 28px 28px 0 0; padding-bottom: max(22px, env(
 .btn-hint { font-size: 12px; color: var(--muted); text-align: center; margin: 9px 0 0; }
 .btn-add { margin: 0 0 4px; }
 
-.mini-btn { border: 1px solid var(--line); background: var(--card); color: var(--ink-2); border-radius: 10px; padding: 6px 12px;
+.mini-btn { border: 1px solid var(--line); background: var(--card); color: var(--ink-2); border-radius: 10px; padding: 6px 13px; min-height: 40px;
             font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .mini-btn:hover { border-color: var(--faint); }
 .mini-btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
@@ -240,22 +240,15 @@ body.plain .sheet { border-radius: 28px 28px 0 0; padding-bottom: max(22px, env(
 
 .sec { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 14px 6px 8px; }
 .sec h3 { font-size: 13px; font-weight: 600; margin: 0; color: var(--ink-2); white-space: nowrap; }
-.sec span { font-size: 12px; color: var(--faint); text-align: right; }
+.sec span { font-size: 12px; color: var(--muted); text-align: right; }
 .sec-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px 4px 0; margin: -4px 0; border: none; background: none;
   color: var(--ink-2); cursor: pointer; font: inherit; -webkit-tap-highlight-color: transparent; }
 .sec-tri { flex: none; color: var(--ink-3, #8B8580); transition: transform .15s ease; }
 .sec-toggle[aria-expanded="true"] .sec-tri { transform: rotate(90deg); }
 
-.pt-head { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid var(--line-soft); }
-.pt-label { font-size: 13px; color: var(--muted); }
-.pt-value { font-size: 32px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.pt-value small { font-size: 14px; font-weight: 600; color: var(--muted); margin-left: 3px; }
 .pt-row { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; padding: 9px 0; border-bottom: 1px solid var(--line-soft); }
 .pt-row .n { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pt-empty { font-size: 13px; color: var(--faint); padding: 14px 0 2px; text-align: center; }
-.pt-foot { font-size: 12px; color: var(--muted); padding-top: 10px; margin-top: 2px; border-top: 1px solid var(--line-soft);
-           display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
-.pt-row + .pt-foot { border-top: none; }
 
 .friend, .req { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line-soft); }
 .friend:first-child, .req:first-child { padding-top: 0; }
@@ -279,13 +272,12 @@ body.plain .sheet { border-radius: 28px 28px 0 0; padding-bottom: max(22px, env(
 .chip.normal { background: var(--live-tint); color: var(--live-dark); }
 .chip.reunion { background: var(--brand-tint); color: var(--brand-dark); }
 .chip.first { background: var(--best-tint); color: var(--best); }
-.chip.done { background: var(--line-soft); color: var(--muted); }
 .chip.came { background: var(--live-tint); color: var(--live-dark); }
 .chip.left { background: transparent; color: var(--muted); border: 1px dashed var(--line); }
 .check-card .btn-hint.stale { color: var(--brand-dark); font-weight: 500; }
 
 /* ---------- フレンド画面 ---------- */
-.req-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.req-actions { display: flex; gap: 8px; flex-shrink: 0; }
 .frow { border-bottom: 1px solid var(--line-soft); }
 .frow:last-child { border-bottom: none; }
 .frow-head { display: flex; align-items: center; gap: 12px; width: 100%; background: none; border: none; padding: 11px 0; cursor: pointer; text-align: left; color: inherit; }
@@ -402,10 +394,10 @@ body.plain .sheet { border-radius: 28px 28px 0 0; padding-bottom: max(22px, env(
 /* ---------- 下のタブ ---------- */
 .tabs { flex-shrink: 0; display: flex; gap: 4px; padding: 8px 18px 24px; background: var(--page); border-top: 1px solid var(--line); }
 .tabs button { flex: 1; border: none; background: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px;
-               font-size: 11px; font-weight: 600; color: var(--faint); padding: 6px 0; border-radius: 12px; }
+               font-size: 11px; font-weight: 600; color: var(--muted); padding: 6px 0; border-radius: 12px; }
 .tabs button.on { color: var(--brand); }
 .tabicon { position: relative; display: flex; }
-.dot { position: absolute; top: -4px; right: -9px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--danger); color: #fff;
+.dot { position: absolute; top: -7px; left: calc(100% - 7px); min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--danger); color: #fff;
        font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; border: 2px solid var(--page); box-sizing: content-box; }
 
 /* ---------- シート・トースト ---------- */
@@ -795,8 +787,8 @@ table.admin-users .rel { margin-right: 4px; }
 .slime-colors .row-note { margin-top: 8px; }
 .push-note { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--brand-tint); color: var(--brand-dark); }
 /* フレンドの在校をシェア（ホーム） */
-.share-btn { display: inline-flex; align-items: center; gap: 3px; margin-top: 4px; flex-shrink: 0; border: 1px solid var(--line);
-             background: var(--card); color: var(--brand-dark); border-radius: 999px; padding: 4px 10px 4px 8px;
+.share-btn { display: inline-flex; align-items: center; gap: 3px; min-height: 40px; flex-shrink: 0; border: 1px solid var(--line);
+             background: var(--card); color: var(--brand-dark); border-radius: 999px; padding: 4px 13px 4px 11px;
              font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 .share-btn:hover:not(:disabled) { border-color: var(--brand); }
 .share-btn:disabled { opacity: .5; }

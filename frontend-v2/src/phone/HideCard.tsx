@@ -1,4 +1,4 @@
-// かくれんぼの切り替え（ホームとフレンド画面の両方に置く）
+// かくれんぼの切り替え（ホームに置く）
 
 import { useApp } from '../app/AppContext';
 import { Icon } from './ui';
@@ -13,7 +13,7 @@ export function HideCard() {
         <span className="ico"><Icon.Hide /></span>
         <span className="sbody">
           <span className="stitle">かくれんぼ</span>
-          <span className="ssub">{me.hidden ? 'フレンド全員から「いません」に見えています' : 'オンにすると、フレンド全員から「いません」に見えます'}</span>
+          <span className="ssub">{me.hidden ? 'フレンドには「いません」に見えています' : 'フレンドに「いません」と見せます'}</span>
         </span>
         <span className="switch" />
       </button>

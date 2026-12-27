@@ -64,12 +64,10 @@ export function Suggestions() {
   };
 
   const head = all ? shown : shown.slice(0, FIRST);
-  const few = (friends?.friends.length ?? 0) < FEW_FRIENDS;
 
   return jp(
     <Section id="friends.suggestions" title="知り合いかも" aside={`${shown.length}人`}>
       <div className="card">
-        {few && <p className="suggest-lead">フレンドが増えるほど、来ている人に気づけます。知っている人はいますか？</p>}
         {head.map((s) => (
           <div className="req" key={s.userId}>
             <Avatar userId={s.userId} name={s.displayName} avatar={s.avatar} off />
@@ -87,10 +85,6 @@ export function Suggestions() {
         {shown.length > head.length && (
           <button className="btn btn-quiet" onClick={() => setAll(true)}>ほかの{shown.length - head.length}人も見る</button>
         )}
-        <p className="row-note">
-          同じグループの人と、共通のフレンドがいる人を出しています。相手には、あなたがここを見たことは伝わりません。
-          自分を出したくないときは、設定タブの「知り合いかもに出す」をオフにしてください。
-        </p>
       </div>
     </Section>
   );
