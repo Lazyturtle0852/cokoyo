@@ -169,3 +169,54 @@ describe("ポイント", () => {
     expect(Object.keys(body).sort()).toEqual(["date", "today", "total"]);
   });
 });
+
+describe("様子を見るだけ（GET /v1/presence）", () => {
+  const look = async (h: ReturnType<typeof createHarness>, who: { get: (p: string) => Promise<Response> }) =>
+    h.json<CheckResponse>(await who.get("/v1/presence"));
+
+  it("在校とフレンドは出るが、ポイントは入らない。あとで押せば、その分が入る", async () => {
+    const h = createHarness();
+    const alice = await h.signUp("ゆうき", MAC.alice);
+    const bob = await h.signUp("佐藤", MAC.bob);
+    await alice.post("/v1/friends", bob.qr());
+    h.dtc.set(MAC.alice, present("kappa"));
+    await check(h, alice);
+    const before = await h.json<PointsResponse>(await alice.get("/v1/points"));
+
+    h.dtc.set(MAC.bob, present("iota"));
+    const seen = await look(h, alice);
+    expect(seen.me.presence).toBe("present");
+    expect(seen.friends[0]).toEqual({ userId: bob.userId, present: true });
+    expect(seen.points.awarded).toEqual([]);
+    expect(seen.points.notice).toBeNull();
+    expect(seen.points.total).toBe(before.total);
+
+    const pressed = await check(h, alice);
+    expect(pressed.points.awarded.map((a) => a.userId)).toEqual([bob.userId]);
+  });
+
+  it("届いていたつんつんは減らさない", async () => {
+    const h = createHarness();
+    const alice = await h.signUp("ゆうき", MAC.alice);
+    const bob = await h.signUp("佐藤", MAC.bob);
+    await alice.post("/v1/friends", bob.qr());
+    h.dtc.set(MAC.alice, present("kappa"));
+    h.dtc.set(MAC.bob, present("iota"));
+    await check(h, bob);
+    await bob.post(`/v1/friends/${alice.userId}/reactions`, { count: 5 });
+
+    expect((await look(h, alice)).reactions).toEqual([]);
+    expect((await check(h, alice)).reactions).toEqual([{ userId: bob.userId, count: 5 }]);
+  });
+
+  it("かくれんぼ中のフレンドは、押したときと同じく「いない」になる", async () => {
+    const h = createHarness();
+    const alice = await h.signUp("ゆうき", MAC.alice);
+    const bob = await h.signUp("佐藤", MAC.bob);
+    await alice.post("/v1/friends", bob.qr());
+    h.dtc.set(MAC.bob, present("iota"));
+    await bob.patch("/v1/me", { hidden: true });
+
+    expect((await look(h, alice)).friends[0]).toEqual({ userId: bob.userId, present: false });
+  });
+});

@@ -34,6 +34,8 @@ export function Home() {
   const present = lc?.me.presence === 'present';
   const unknown = lc?.me.presence === 'unknown';
   const today = points.today;
+  // 今日の来校ポイントがもう入っている＝その日はじめての在校確認は終わっている
+  const visited = today.items.some((i) => i.kind === 'base');
 
   // 端末が未登録でも、フレンドの様子は見られる。自分の在校だけは分からない
   const noDevice = me.macs.length === 0;
@@ -42,10 +44,10 @@ export function Home() {
     window.setTimeout(() => document.getElementById('devices')?.scrollIntoView({ block: 'start' }), 60);
   };
 
-  const kick = lc ? `${when(lc.checkedAt)} に確認` : 'まだ確認していません';
+  const kick = !lc && visited ? '今日は確認ずみ' : lc ? `${when(lc.checkedAt)} に確認` : 'まだ確認していません';
   const seen = friends.friends.filter((f) => lc?.friends.some((r) => r.userId === f.userId && r.present));
-  const title = noDevice ? (seen.length ? `${seen[0].displayName}さん${seen.length > 1 ? `たち${seen.length}人` : ''}がキャンパスにいます` : 'フレンド、来てるかな？') : !lc ? 'キャンパスにいる？' : unknown ? '在校を判定できません' : present ? 'キャンパスにいます' : 'キャンパス外です';
-  const sub = noDevice ? (seen.length ? '端末を登録すると、あなたが来たことも分かります' : 'ボタンで、フレンドの様子を確認') : !lc ? 'ボタンで、あなたとフレンドの様子を確認' : unknown ? '大学側の通信を確認できませんでした。もう一度お試しください' : present ? lc.me.building : '登録した端末がWiFiで見つかりません';
+  const title = noDevice ? (seen.length ? `${seen[0].displayName}さん${seen.length > 1 ? `たち${seen.length}人` : ''}がキャンパスにいます` : 'フレンド、来てるかな？') : !lc ? (visited ? '今日は来校ずみです' : 'キャンパスにいる？') : unknown ? '在校を判定できません' : present ? 'キャンパスにいます' : 'キャンパス外です';
+  const sub = noDevice ? (seen.length ? '端末を登録すると、あなたが来たことも分かります' : 'ボタンで、フレンドの様子を確認') : !lc ? (visited ? 'ボタンで、今の様子を確認' : 'ボタンで、あなたとフレンドの様子を確認') : unknown ? '大学側の通信を確認できませんでした。もう一度お試しください' : present ? lc.me.building : visited ? '今日の来校ポイントは獲得ずみです' : '登録した端末がWiFiで見つかりません';
   const minutes = lc ? Math.floor((now - new Date(lc.checkedAt).getTime()) / 60000) : 0;
   const stale = fresh && minutes * 60000 >= STALE_MS;
   const hint = noDevice
@@ -61,6 +63,8 @@ export function Home() {
   const matchedToday = new Set(today.items.map((i) => i.userId).filter(Boolean));
   const came = new Set(fresh ? diff?.came ?? [] : []);
   const left = new Set(fresh ? diff?.left ?? [] : []);
+  // 今キャンパスにいて、今日のポイントをまだもらっていないフレンド
+  const waiting = fresh && present && !me.hidden ? friends.friends.filter((f) => results.get(f.userId)?.present && !matchedToday.has(f.userId)).length : 0;
   const liveCount = friends.friends.filter((f) => results.get(f.userId)?.present).length;
   const changes = [came.size && `${came.size}人来た`, left.size && `${left.size}人帰った`].filter(Boolean).join('・');
   // キャンパスにいる → さっき帰った → いない → 未確認 の順
@@ -89,7 +93,7 @@ export function Home() {
         </div>
         <div className="check-title"><span>{title}</span><span className="check-sub">{sub}</span></div>
         <button className={`btn btn-check ${noDevice && seen.length ? 'btn-quiet' : 'btn-primary'}`} onClick={() => void check()} disabled={checking}>
-          {checking ? '確認しています…' : noDevice ? 'フレンドの様子を見る' : <>ポイント獲得<span className="btn-sub">（在校確認）</span></>}
+          {checking ? '確認しています…' : noDevice ? 'フレンドの様子を見る' : !visited ? <>ポイント獲得<span className="btn-sub">（在校確認）</span></> : waiting ? <>ポイント獲得<span className="btn-sub">（フレンド{waiting}人ぶん）</span></> : '今の様子に更新'}
         </button>
         {noDevice && <button className={`btn btn-check ${seen.length ? 'btn-primary first' : 'btn-quiet'}`} onClick={openDevices}>自分の端末を登録する</button>}
         {lc?.me.presence === 'absent' && !noDevice && (

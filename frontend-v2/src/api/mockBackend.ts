@@ -575,7 +575,8 @@ function unblock(uid: string, other: string) {
 }
 
 // POST /v1/checks — 「ポイント獲得（在校確認）」ボタン
-function check(uid: string) {
+// GET /v1/presence — looking。様子を見るだけで、ポイントもつんつんも動かさない
+function check(uid: string, looking = false) {
   const now = new Date();
   const today = startOfDay(now);
   const t = fmt(today);
@@ -591,7 +592,9 @@ function check(uid: string) {
   const awarded: PointItem[] = [];
   let notice: string | null = null;
 
-  if (!present) {
+  if (looking) {
+    // 何も加えない
+  } else if (!present) {
     notice = c.presence === 'unknown' ? '在校を判定できなかったため、ポイントは入りません' : !macsOf(uid).length ? '端末を登録すると、ポイントが入ります' : 'キャンパス外なので、ポイントは入りません';
   } else {
     const day = pts.days[t] ?? (pts.days[t] = { baseDone: false, items: [], matched: {} });
@@ -630,7 +633,7 @@ function check(uid: string) {
   const reactions: Reaction[] = [];
   db.reactions ??= [];
   for (const f of friends) {
-    if (!f.present) continue;
+    if (looking || !f.present) continue;
     const r = db.reactions.find((x) => x.from === f.userId && x.to === uid);
     if (!r) continue;
     db.reactions = db.reactions.filter((x) => x !== r);
@@ -741,6 +744,7 @@ function route(method: string, path: string, _headers: Record<string, string>, b
   if (inviteMatch && method === 'GET') return invite(uid, decodeURIComponent(inviteMatch[1]));
   if (method === 'GET' && path === '/v1/points') return ok(pointsView(uid));
   if (method === 'POST' && path === '/v1/checks') return check(uid);
+  if (method === 'GET' && path === '/v1/presence') return check(uid, true);
   if (method === 'GET' && path === '/v1/me/friend-qr') return ok({ token: friendQrToken(uid), expiresInMs: QR_TTL_MS });
   if (method === 'GET' && path === '/v1/friends') return listFriends(uid);
   if (method === 'GET' && path === '/v1/friends/suggestions') return suggestions(uid);

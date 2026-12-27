@@ -326,7 +326,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // ---------------------------------------------------------------
   // 在校確認のあとの演出：スライムが現れ、ポイントが1つずつ累計に足される
   // ---------------------------------------------------------------
-  const celebrate = useCallback((r: CheckResponse, before: number, quiet = false) => {
+  const celebrate = useCallback((r: CheckResponse, before: number, quiet = false, looking = false) => {
     timers.current.forEach(clearTimeout);
     timers.current = [];
     const later = (ms: number, fn: () => void) => { timers.current.push(window.setTimeout(fn, ms)); };
@@ -338,6 +338,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const present = r.friends.filter((f) => f.present).map((f) => ({ userId: f.userId, name: nameOf(f.userId) })).sort((a, b) => first(a.userId) - first(b.userId));
     field.setRain(r.weather.rainy);
     let landed = field.sync(present, { present: r.me.presence === 'present', ghost: r.me.hidden });
+    if (looking) return; // 開いたときに様子を出すだけ。ポイントも知らせも、ボタンを押したときに
 
     // 届いていたリアクション（つんつん）を、そのフレンドのスライムで見せてから、ポイントに移る
     const reactions = r.reactions ?? [];
@@ -350,7 +351,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     if (!items.length) {
       setDisplayTotal(null);
-      if (!quiet) later(reactions.length ? landed : Math.min(landed, 400), () => showToast(r.points.notice ?? '今の分は獲得済みです'));
+      if (!quiet) later(reactions.length ? landed : Math.min(landed, 400), () => showToast(r.points.notice ?? '今の様子に更新しました'));
       return;
     }
     if (r.points.notice) later(landed + items.length * 460 + 300, () => showToast(r.points.notice as string));
@@ -393,6 +394,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (box.result) celebrate(box.result, before, quiet);
     return box.result;
   }, [celebrate, me, points, run]);
+
+  // ---------------------------------------------------------------
+  // その日にもう在校確認をした人には、開いたとき・戻ってきたときに今の様子を出す
+  //
+  // 一度確認したのに、開き直すと誰もいない画面に戻るのを避ける。
+  // ポイントが入るのは、これまでどおりボタンを押したときだけ（GET /v1/presence は何も加えない）。
+  // 残っている記録があるとき（30分以内）はそれを出すので、取りに行かない。
+  // ---------------------------------------------------------------
+  const visitedToday = !!points && isToday(`${points.date}T12:00:00+09:00`) && points.today.items.some((i) => i.kind === 'base');
+  const looking = useRef(false);
+  useEffect(() => {
+    if (view !== 'app' || !me || !visitedToday || lastCheck || looking.current || busy.current) return;
+    looking.current = true;
+    const uid = me.userId;
+    api.look()
+      .then((r) => {
+        if (lastCheckRef.current || busy.current) return; // 待っているあいだにボタンが押された
+        writeLastCheck(uid, { check: r, diff: null });
+        setLastCheck(r);
+        celebrate(r, 0, true, true);
+      })
+      .catch(() => { /* 取れなければ、ボタンを押してもらう */ })
+      .finally(() => { looking.current = false; });
+  }, [view, me, visitedToday, lastCheck, celebrate]);
 
   // フレンドのスライムを連打し終えたら送る。すぐには届かず、相手の画面にこちらのスライムが出たときに届く
   useEffect(() => {

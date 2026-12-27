@@ -526,8 +526,11 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
   });
 
   // ── 在校確認とポイント ────────────────────────────────────
-  app.post("/v1/checks", async (c) => {
-    const me = requireUser(c, repo);
+  /**
+   * 在校を調べて返す。looking なら様子を見るだけで、ポイントの加算・つんつんの受け取り・回数の記録はしない。
+   * 見える範囲（かくれんぼ・ブロック・建物）は、ボタンを押したときとまったく同じ。
+   */
+  const checkPresence = async (me: User, looking: boolean): Promise<CheckResponse> => {
     // 打ち切った相手が速く返ることで、ブロックやかくれんぼを悟られないようにする。
     const floor = sleep(config.timingFloorMs);
 
@@ -561,7 +564,7 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
     }));
 
     const today = jstDate();
-    const { awarded, notice } = repo.transaction(() => awardPoints(repo, me, {
+    const { awarded, notice } = looking ? { awarded: [], notice: null } : repo.transaction(() => awardPoints(repo, me, {
       present: mine?.status === "present",
       rainy,
       friends: visible,
@@ -574,14 +577,14 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
     const now = Date.now();
     const reactions: Reaction[] = [];
     visible.forEach((f) => {
-      if (!f.present) return;
+      if (looking || !f.present) return;
       const r = repo.takeReaction(f.user.id, me.id);
       if (r && now - new Date(r.updated_at).getTime() <= REACTION.TTL_MS) {
         reactions.push({ userId: f.user.user_id, count: r.count });
       }
     });
 
-    insights.recordCheck(me.id, mine?.status === "present");
+    if (!looking) insights.recordCheck(me.id, mine?.status === "present");
 
     const response: CheckResponse = {
       checkedAt: new Date().toISOString(),
@@ -612,14 +615,19 @@ export function createRoutes(repo: Repo, dtc: DtcClient, google: GoogleProvider 
           ...(key ? { buildingKey: key } : {}),
         };
       }),
-      points: { awarded, notice: mine?.status === "unavailable" ? "在校を判定できなかったため、ポイントは入りません"
+      points: { awarded, notice: looking ? null : mine?.status === "unavailable" ? "在校を判定できなかったため、ポイントは入りません"
         : repo.listMacs(me.id).length === 0 ? "端末を登録すると、ポイントが入ります" : notice, ...pointsView(repo, me) },
       reactions,
     };
 
     await floor;
-    return c.json(response);
-  });
+    return response;
+  };
+
+  app.post("/v1/checks", async (c) => c.json(await checkPresence(requireUser(c, repo), false)));
+
+  // その日にもう在校確認した人がアプリを開いたとき、今の様子だけを出すために使う
+  app.get("/v1/presence", async (c) => c.json(await checkPresence(requireUser(c, repo), true)));
 
   app.get("/v1/points", (c) => c.json(pointsView(repo, requireUser(c, repo))));
 
